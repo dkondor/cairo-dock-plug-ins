@@ -789,7 +789,7 @@ static void cd_rendering_render_rainbow_opengl (CairoDock *pDock)
 		if (!CAIRO_DOCK_ICON_TYPE_IS_SEPARATOR (icon))
 		{
 			glPushMatrix ();
-			cairo_dock_render_one_icon_opengl (icon, pDock, fDockMagnitude, TRUE);  // ! mySystem.bTextAlwaysHorizontal
+			cairo_dock_render_one_icon (icon, pDock, NULL, fDockMagnitude, TRUE);  // ! mySystem.bTextAlwaysHorizontal
 			glPopMatrix ();
 		}
 		

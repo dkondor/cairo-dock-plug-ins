@@ -1792,7 +1792,7 @@ static void cd_rendering_render_diapo_simple_opengl (CairoDock *pDock)
 			continue;
 		}
 		
-		cairo_dock_render_one_icon_opengl (icon, pDock, 1., FALSE);
+		cairo_dock_render_one_icon (icon, pDock, NULL, 1., FALSE);
 		
 		if (icon->label.iTexture != 0 && (my_diapo_simple_display_all_labels || icon->bPointed))
 		{

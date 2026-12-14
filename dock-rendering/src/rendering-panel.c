@@ -606,7 +606,7 @@ static void cd_render_opengl (CairoDock *pDock)
 		if (! CAIRO_DOCK_ICON_TYPE_IS_SEPARATOR (pIcon))
 		{
 			glPushMatrix ();
-			cairo_dock_render_one_icon_opengl (pIcon, pDock, fDockMagnitude, pIcon->bPointed);
+			cairo_dock_render_one_icon (pIcon, pDock, NULL, fDockMagnitude, pIcon->bPointed);
 			glPopMatrix ();
 		}
 		

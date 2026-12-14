@@ -1221,7 +1221,7 @@ static void cd_rendering_render_curve_opengl (CairoDock *pDock)
 			if (icon->cFileName != NULL || ! CAIRO_DOCK_ICON_TYPE_IS_SEPARATOR (icon))
 			{
 				glPushMatrix ();
-				cairo_dock_render_one_icon_opengl (icon, pDock, fDockMagnitude, TRUE);
+				cairo_dock_render_one_icon (icon, pDock, NULL, fDockMagnitude, TRUE);
 				glPopMatrix ();
 			}
 			
@@ -1258,7 +1258,7 @@ static void cd_rendering_render_curve_opengl (CairoDock *pDock)
 			icon = ic->data;
 			
 			glPushMatrix ();
-			cairo_dock_render_one_icon_opengl (icon, pDock, fDockMagnitude, TRUE);
+			cairo_dock_render_one_icon (icon, pDock, NULL, fDockMagnitude, TRUE);
 			glPopMatrix ();
 			
 			ic = cairo_dock_get_next_element (ic, pDock->icons);

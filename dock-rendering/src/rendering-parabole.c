@@ -759,7 +759,7 @@ static void cd_rendering_render_parabole_opengl (CairoDock *pDock)
 	{
 		icon = ic->data;
 		
-		cairo_dock_render_one_icon_opengl (icon, pDock, fDockMagnitude, FALSE);
+		cairo_dock_render_one_icon (icon, pDock, NULL, fDockMagnitude, FALSE);
 		
 		if (icon->label.iTexture != 0)  // en opengl on dessine les etiquettes meme pendant le depliage.
 		{
