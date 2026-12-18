@@ -43,11 +43,6 @@ Voila pour la petite explication :-)
 
 #include <cairo.h>
 
-#ifdef HAVE_GLITZ
-#include <glitz-glx.h>
-#include <cairo-glitz.h>
-#endif
-
 #include "rendering-commons.h"
 #include "rendering-parabole.h"
 
@@ -749,7 +744,6 @@ static void cd_rendering_render_parabole_opengl (CairoDock *pDock)
 	if (pFirstDrawnElement == NULL)
 		return;
 	
-	glPushMatrix ();
 	double fDockMagnitude = 1;  // pour le rendu des icones, on utilise la magnitude max.
 	double fAlpha = (1 - pDock->fFoldingFactor) * (1 - pDock->fFoldingFactor);
 	gboolean bHorizontal = pDock->container.bIsHorizontal;
@@ -758,67 +752,39 @@ static void cd_rendering_render_parabole_opengl (CairoDock *pDock)
 	do
 	{
 		icon = ic->data;
-		
-		cairo_dock_render_one_icon (icon, pDock, NULL, fDockMagnitude, FALSE);
+		CairoIconRenderParams pars = {0};
+		cairo_dock_render_one_icon_full (icon, pDock, NULL, fDockMagnitude, FALSE, &pars);
 		
 		if (icon->label.iTexture != 0)  // en opengl on dessine les etiquettes meme pendant le depliage.
 		{
-			glPushMatrix ();
-			cairo_dock_translate_on_icon_opengl (icon, CAIRO_CONTAINER (pDock), 1.);
+			double x = (pars.x + 0.5 * pars.w) * pars.scale;
+			double y = (pars.y + 0.5 * pars.h) * pars.scale;
 			
-			glTranslatef (-icon->fWidth * icon->fScale/2, icon->fHeight * icon->fScale/2, 0.);
-			glRotatef (-icon->fOrientation/G_PI*180., 0., 0., 1.);
-			glTranslatef (icon->fWidth * icon->fScale/2, -icon->fHeight * icon->fScale/2, 0.);
-			
-			_cairo_dock_enable_texture ();
-			///_cairo_dock_set_blend_over ();
-			_cairo_dock_set_blend_alpha ();
-			_cairo_dock_set_alpha (fAlpha);
+			double delta = (0.5 * pars.w + my_iParaboleTextGap) * pars.scale + 0.5 * icon->label.iTexWidth;
+			double angle = icon->fOrientation;
 			
 			if (pDock->fAlign == 1)
 			{
-				if (bHorizontal)
-				{
-					glTranslatef (icon->fWidth * icon->fScale/2 + my_iParaboleTextGap + icon->label.iWidth/2,
-						0.,
-						0.);
-				}
-				else
-				{
-					glRotatef (-90., 0., 0., 1.);
-					glTranslatef (icon->fWidth * icon->fScale/2 + my_iParaboleTextGap + icon->label.iWidth/2,
-						0.,
-						0.);
-				}
+				if (!bHorizontal) angle += G_PI_2;
 			}
 			else
 			{
-				if (bHorizontal)
-				{
-					glTranslatef (- (icon->fWidth * icon->fScale/2 + my_iParaboleTextGap + icon->label.iWidth/2),
-						0.,
-						0.);
-				}
-				else
-				{
-					glRotatef (-90., 0., 0., 1.);
-					glTranslatef (- (icon->fWidth * icon->fScale/2 + my_iParaboleTextGap + icon->label.iWidth/2),
-						0.,
-						0.);
-				}
+				if (bHorizontal) angle += G_PI;
+				else angle -= G_PI_2;
 			}
-			/**cairo_dock_apply_texture_at_size (icon->iLabelTexture,
-				icon->label.iWidth,
-				icon->label.iHeight);*/
-			cairo_dock_apply_image_buffer_texture (&icon->label);
 			
-			_cairo_dock_disable_texture ();
-			glPopMatrix ();
+			x += cos (angle) * delta;
+			y += sin (angle) * delta;
+			
+			gldi_gl_render_texture (icon->label.iTexture,
+				x - 0.5 * icon->label.iTexWidth,
+				pars.vp_h - y - 0.5 * icon->label.iTexHeight,
+				icon->label.iTexWidth, icon->label.iTexHeight,
+				pars.vp_w, pars.vp_h, fAlpha, angle);
 		}
 		
 		ic = cairo_dock_get_next_element (ic, pDock->icons);
 	} while (ic != pFirstDrawnElement);
-	glPopMatrix ();
 }
 
 
