@@ -178,7 +178,8 @@ gboolean cd_animations_on_request (gpointer pUserData, Icon *pIcon, CairoDock *p
 }
 
 
-gboolean cd_animations_post_render_icon (gpointer pUserData, Icon *pIcon, CairoDock *pDock, gboolean *bHasBeenRendered, cairo_t *pCairoContext)
+gboolean cd_animations_pre_render_icon (gpointer pUserData, Icon *pIcon, CairoDock *pDock,
+	cairo_t *pCairoContext, CairoIconRenderParams *pRenderPars)
 {
 	CDAnimationData *pData = CD_APPLET_GET_MY_ICON_DATA (pIcon);
 	if (pData == NULL || pData->bIsUnfolding)
@@ -193,22 +194,67 @@ gboolean cd_animations_post_render_icon (gpointer pUserData, Icon *pIcon, CairoD
 		if (pCurrentAnimation->bIsPlaying)
 		{
 			pAnimation = pCurrentAnimation->pAnimation;
-			if (pAnimation->post_render)
-			{
-				pAnimation->post_render (pIcon, pDock, pData, pCairoContext);
-			}
+			if (pAnimation->pre_render) pAnimation->pre_render (pIcon, pDock, pData, pRenderPars);
 		}
 	}
 	
 	return GLDI_NOTIFICATION_LET_PASS;
 }
 
-gboolean cd_animations_render_icon (gpointer pUserData, Icon *pIcon, CairoDock *pDock, gboolean *bHasBeenRendered, cairo_t *pCairoContext)
+gboolean cd_animations_render_icon_background (gpointer pUserData, Icon *pIcon, CairoDock *pDock,
+	cairo_t *pCairoContext, CairoIconRenderParams *pRenderPars)
+{
+	CDAnimationData *pData = CD_APPLET_GET_MY_ICON_DATA (pIcon);
+	if (pData == NULL || pData->bIsUnfolding)
+		return GLDI_NOTIFICATION_LET_PASS;
+	
+	CDCurrentAnimation *pCurrentAnimation;
+	CDAnimation *pAnimation;
+	GList *a;
+	for (a = pData->pUsedAnimations; a != NULL; a = a->next)
+	{
+		pCurrentAnimation = a->data;
+		if (pCurrentAnimation->bIsPlaying)
+		{
+			pAnimation = pCurrentAnimation->pAnimation;
+			if (pAnimation->render_background) pAnimation->render_background (pIcon, pDock, pData, pRenderPars, pCairoContext);
+		}
+	}
+	
+	return GLDI_NOTIFICATION_LET_PASS;
+}
+
+gboolean cd_animations_post_render_icon (gpointer pUserData, Icon *pIcon, CairoDock *pDock, G_GNUC_UNUSED gboolean *bHasBeenRendered,
+	cairo_t *pCairoContext, CairoIconRenderParams *pRenderPars)
+{
+	CDAnimationData *pData = CD_APPLET_GET_MY_ICON_DATA (pIcon);
+	if (pData == NULL || pData->bIsUnfolding)
+		return GLDI_NOTIFICATION_LET_PASS;
+	
+	CDCurrentAnimation *pCurrentAnimation;
+	CDAnimation *pAnimation;
+	GList *a;
+	for (a = pData->pUsedAnimations; a != NULL; a = a->next)
+	{
+		pCurrentAnimation = a->data;
+		if (pCurrentAnimation->bIsPlaying)
+		{
+			pAnimation = pCurrentAnimation->pAnimation;
+			if (pAnimation->post_render) pAnimation->post_render (pIcon, pDock, pData, pRenderPars, pCairoContext);
+		}
+	}
+	
+	return GLDI_NOTIFICATION_LET_PASS;
+}
+
+gboolean cd_animations_render_icon (gpointer pUserData, Icon *pIcon, CairoDock *pDock, gboolean *bHasBeenRendered,
+	cairo_t *pCairoContext, CairoIconRenderParams *pRenderPars)
 {
 	CDAnimationData *pData = CD_APPLET_GET_MY_ICON_DATA (pIcon);
 	if (pData == NULL)
 		return GLDI_NOTIFICATION_LET_PASS;
 	
+	/** TODO!!
 	if (pData->bIsUnfolding && pIcon->pSubDock)
 	{
 		if (pCairoContext != NULL)
@@ -217,7 +263,7 @@ gboolean cd_animations_render_icon (gpointer pUserData, Icon *pIcon, CairoDock *
 			cd_animations_draw_unfolding_icon (pIcon, pDock, pData);
 		*bHasBeenRendered = TRUE;
 		return GLDI_NOTIFICATION_LET_PASS;
-	}
+	}*/
 	
 	pData->bHasBeenPulsed = FALSE;
 	
@@ -232,12 +278,15 @@ gboolean cd_animations_render_icon (gpointer pUserData, Icon *pIcon, CairoDock *
 			pAnimation = pCurrentAnimation->pAnimation;
 			if (pAnimation->render)
 			{
+				pAnimation->render (pIcon, pDock, pData, pRenderPars, pCairoContext);
+				*bHasBeenRendered = TRUE;
+				break; /*
 				if (! pAnimation->bDrawIcon || ! (*bHasBeenRendered))  // if the animation draws the icon and the icon has already been drawn, skip.
 				{
 					pAnimation->render (pIcon, pDock, pData, pCairoContext);
 					if (pAnimation->bDrawIcon)
 						*bHasBeenRendered = TRUE;
-				}
+				} */
 			}
 		}
 	}

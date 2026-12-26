@@ -62,40 +62,24 @@ static gboolean update (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, d
 }
 
 
-static void render (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, cairo_t *pCairoContext)
+static void render (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, CairoIconRenderParams *pars, cairo_t *pCairoContext)
 {
 	if (pData->fPulseAlpha == 0 || pData->fPulseAlpha == 1)
 		return ;
 	if (pData->bHasBeenPulsed)
 		return ;
-	if (pCairoContext)
-	{
-		cairo_save (pCairoContext);
-		double fScaleFactor = (1 - myConfig.fPulseZoom) * pData->fPulseAlpha + myConfig.fPulseZoom;
-		if (pDock->container.bIsHorizontal)
-			cairo_translate (pCairoContext, pIcon->fWidth * pIcon->fScale * (1 - fScaleFactor) / 2, pIcon->fHeight * pIcon->fScale * (1 - fScaleFactor) / 2);
-		else
-			cairo_translate (pCairoContext, pIcon->fHeight * pIcon->fScale * (1 - fScaleFactor) / 2, pIcon->fWidth * pIcon->fScale * (1 - fScaleFactor) / 2);
-		
-		cairo_dock_set_icon_scale_on_context (pCairoContext, pIcon, pDock->container.bIsHorizontal, 1., pDock->container.bDirectionUp);
-		cairo_scale (pCairoContext, fScaleFactor, fScaleFactor);
-		
-		cairo_dock_apply_image_buffer_surface_with_offset (&pIcon->image, pCairoContext, 0, 0, pData->fPulseAlpha * pIcon->fAlpha);
-		cairo_restore (pCairoContext);
-	}
-	else
-	{
-		glPushMatrix ();
-		double fScaleFactor = (1 - myConfig.fPulseZoom) * pData->fPulseAlpha + myConfig.fPulseZoom;
-		cairo_dock_set_icon_scale (pIcon, CAIRO_CONTAINER (pDock), fScaleFactor);
-		_cairo_dock_enable_texture ();
-		_cairo_dock_set_blend_alpha ();  // _cairo_dock_set_blend_over is good too, hard to say which is better.
-		_cairo_dock_set_alpha (pData->fPulseAlpha * pIcon->fAlpha);
-		cairo_dock_apply_image_buffer_texture_at_size (&pIcon->image, 1, 1, 0, 0);
-		_cairo_dock_disable_texture ();
-		glPopMatrix ();
-	}
-	///pIcon->fAlpha = 1. - .5 * pData->fPulseAlpha;
+	
+	double fScaleFactor = (1 - myConfig.fPulseZoom) * pData->fPulseAlpha + myConfig.fPulseZoom;
+	pars->sx *= fScaleFactor;
+	pars->sy *= fScaleFactor;
+	pIcon->fAlpha *= pData->fPulseAlpha;
+	
+	if (pCairoContext) cairo_dock_draw_icon_cairo (pIcon, pDock, pCairoContext, pars);
+	else cairo_dock_draw_icon_opengl (pIcon, pDock, pars);
+	
+	pars->sx /= fScaleFactor;
+	pars->sy /= fScaleFactor;
+	pIcon->fAlpha /= pData->fPulseAlpha;
 }
 
 
@@ -109,7 +93,7 @@ void cd_animations_register_pulse (void)
 	pAnimation->bDrawReflect = FALSE;
 	pAnimation->init = init;
 	pAnimation->update = update;
-	pAnimation->render = render;
+	pAnimation->render_background = render;
 	pAnimation->post_render = NULL;
 	cd_animations_register_animation (pAnimation);
 }

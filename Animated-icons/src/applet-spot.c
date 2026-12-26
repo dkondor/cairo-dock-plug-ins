@@ -26,7 +26,7 @@
 #include "applet-notifications.h"
 #include "applet-spot.h"
 
-
+/*
 static void init (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, double dt, gboolean bUseOpenGL)
 {
 	if (myData.iSpotTexture == 0)
@@ -257,10 +257,11 @@ static gboolean update (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, d
 	
 	return bContinueAnimation;
 }
-
+*/
 
 void cd_animations_register_spot (void)
 {
+	return; /*
 	CDAnimation *pAnimation = &myData.pAnimations[CD_ANIMATIONS_SPOT];
 	pAnimation->cName = "spot";
 	pAnimation->cDisplayedName = D_("Spot");
@@ -271,5 +272,5 @@ void cd_animations_register_spot (void)
 	pAnimation->update = update;
 	pAnimation->render = render;
 	pAnimation->post_render = post_render;
-	cd_animations_register_animation (pAnimation);
+	cd_animations_register_animation (pAnimation); */
 }

@@ -124,7 +124,7 @@ static gboolean update (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, d
 	
 	return bContinue;
 }
-
+/*
 static inline void _translate (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, cairo_t *pCairoContext, int sens)
 {
 	if (pCairoContext)
@@ -155,25 +155,18 @@ static inline void _translate (Icon *pIcon, CairoDock *pDock, CDAnimationData *p
 			glTranslatef ((pDock->container.bDirectionUp ? -1 : 1) * pData->fElevation * sens, 0., 0.);
 	}
 }
-
-static void render (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, cairo_t *pCairoContext)
+*/
+static void pre_render (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, CairoIconRenderParams *pRenderPars)
 {
-	pIcon->fHeightFactor *= pData->fFlattenFactor;
-	pIcon->fHeightFactor *= pData->fResizeFactor;
-	pIcon->fWidthFactor *= pData->fResizeFactor;
+	pRenderPars->sy *= pData->fFlattenFactor;
+	pRenderPars->sy *= pData->fResizeFactor;
+	pRenderPars->sx *= pData->fResizeFactor;
 	
-	_translate (pIcon, pDock, pData, pCairoContext, 1);
+	if (pDock->container.bIsHorizontal)
+		pRenderPars->dy -= (pDock->container.bDirectionUp ? 1 : -1) * pData->fElevation;
+	else
+		pRenderPars->dx -= (pDock->container.bDirectionUp ? 1 : -1) * pData->fElevation;
 }
-
-static void post_render (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, cairo_t *pCairoContext)
-{
-	pIcon->fHeightFactor /= pData->fFlattenFactor;
-	pIcon->fHeightFactor /= pData->fResizeFactor;
-	pIcon->fWidthFactor /= pData->fResizeFactor;
-	
-	_translate (pIcon, pDock, pData, pCairoContext, -1);
-}
-
 
 void cd_animations_register_bounce (void)
 {
@@ -185,7 +178,6 @@ void cd_animations_register_bounce (void)
 	pAnimation->bDrawReflect = FALSE;
 	pAnimation->init = init;
 	pAnimation->update = update;
-	pAnimation->render = render;
-	pAnimation->post_render = post_render;
+	pAnimation->pre_render = pre_render;
 	cd_animations_register_animation (pAnimation);
 }

@@ -57,13 +57,13 @@ static gboolean update (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, d
 	return bContinue;
 }
 
-static void render (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, cairo_t *pCairoContext)
+static void pre_render (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, CairoIconRenderParams *pRenderPars)
 {
 	//g_print ("RENDER blink\n");
-	pIcon->fAlpha *= pData->fBlinkAlpha;
+	pIcon->fAlpha *= pData->fBlinkAlpha; //!! TODO: add this to the render parameters?
 }
 
-static void post_render (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, cairo_t *pCairoContext)
+static void post_render (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, CairoIconRenderParams *pRenderPars, cairo_t *pCairoContext)
 {
 	//g_print ("POST RENDER blink\n");
 	pIcon->fAlpha /= pData->fBlinkAlpha;
@@ -80,7 +80,7 @@ void cd_animations_register_blink (void)
 	pAnimation->bDrawReflect = FALSE;
 	pAnimation->init = init;
 	pAnimation->update = update;
-	pAnimation->render = render;
+	pAnimation->pre_render = pre_render;
 	pAnimation->post_render = post_render;
 	cd_animations_register_animation (pAnimation);
 }

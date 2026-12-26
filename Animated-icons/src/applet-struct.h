@@ -141,7 +141,7 @@ struct _CDAnimationData {
 	gboolean bGrowingSpot;
 	
 	CDAnimationGridNode gridNodes[4][4];
-	GLfloat pCtrlPts[4][4][3];
+	GLfloat pCtrlPts[4][4][2];
 	gint iWobblyCount;
 	gdouble fWobblyWidthFactor, fWobblyHeightFactor;
 	
@@ -179,8 +179,16 @@ struct _CDAnimation {
 	// interface
 	void (*init) (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, double dt, gboolean bUseOpenGL);
 	gboolean (*update) (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, double dt, gboolean bUseOpenGL, gboolean bRepeat);  // returns TRUE if the round is still playing, FALSE if it has finished.
-	void (*render) (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, cairo_t *pCairoContext);  // pCairoContext is NULL in OpenGL
-	void (*post_render) (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, cairo_t *pCairoContext);  // pCairoContext is NULL in OpenGL
+	// adjust rendering parameters (e.g. apply simple scaling or rotation that will be taken into account by the actual renderer)
+	void (*pre_render) (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, CairoIconRenderParams *pRenderPars);
+	// render the background of an icon if needed)
+	void (*render_background) (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, CairoIconRenderParams *pRenderPars, cairo_t *pCairoContext);
+	// actually render the icon -- will only be called for the first active animation that provides it
+	void (*render) (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, CairoIconRenderParams *pRenderPars, cairo_t *pCairoContext);
+	// render any overlays on top of the icon
+	void (*post_render) (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, CairoIconRenderParams *pRenderPars, cairo_t *pCairoContext);
+	// free any data needed for this animation (shaders, vertex buffer, etc.)
+	void (*free_data) (void);
 	// properties
 	const gchar *cName;
 	const gchar *cDisplayedName;

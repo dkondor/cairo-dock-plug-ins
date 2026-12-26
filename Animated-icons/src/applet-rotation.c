@@ -35,14 +35,14 @@ static void init (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, double 
 	pData->fRotationSpeed = 360. / myConfig.iRotationDuration * dt;
 	if (pData->fRotationAngle == 0)
 	{
-		if (bUseOpenGL)
+/*		if (bUseOpenGL)
 		{
 			if (myData.iChromeTexture == 0)
 				myData.iChromeTexture = cd_animation_load_chrome_texture ();
 			if (myData.iCallList[myConfig.iMeshType] == 0)
 				myData.iCallList[myConfig.iMeshType] = cd_animations_load_mesh (myConfig.iMeshType);
 		}
-		else
+		else */
 			pData->fRotateWidthFactor = 1.;
 		pData->fRotationBrake = 1.;
 		pData->fAdjustFactor = 1.;
@@ -54,15 +54,11 @@ static void init (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, double 
 	}
 }
 
-
+/*
 static void cd_animation_render_capsule (Icon *pIcon, CairoDock *pDock, gboolean bInvisibleBackground)
 {
-	glEnable(GL_DEPTH_TEST);
-	glEnable (GL_BLEND);
-	/*if (bInvisibleBackground)
-		_cairo_dock_set_blend_alpha ();  // to have a transparency capsule.
-	else
-		glBlendFunc (GL_SRC_ALPHA, GL_ONE);  // the capsule "erase" the background.*/
+	glEnable (GL_DEPTH_TEST);
+	
 	glEnable(GL_TEXTURE);
 	_cairo_dock_set_blend_alpha ();
 	
@@ -111,13 +107,9 @@ static void cd_animation_render_capsule (Icon *pIcon, CairoDock *pDock, gboolean
 
 static void cd_animation_render_cube (Icon *pIcon, CairoDock *pDock, gboolean bInvisibleBackground)
 {
-	glEnable(GL_DEPTH_TEST);
+	glEnable (GL_DEPTH_TEST);
 	glEnable (GL_BLEND);
-	/*if (bInvisibleBackground)
-		_cairo_dock_set_blend_alpha ();  // to have a transparency cube.
-	else
-		glBlendFunc (GL_SRC_ALPHA, GL_ONE);  // the capsule "erase" the background.
-	_cairo_dock_set_blend_alpha ();*/
+	
 	glEnable(GL_TEXTURE);
 	_cairo_dock_set_blend_alpha ();
 	
@@ -158,11 +150,9 @@ static void cd_animation_render_cube (Icon *pIcon, CairoDock *pDock, gboolean bI
 
 static void cd_animation_render_square (Icon *pIcon, CairoDock *pDock, gboolean bInvisibleBackground)
 {
+	glEnable (GL_DEPTH_TEST);
 	glEnable (GL_BLEND);
-	/*if (bInvisibleBackground)
-		_cairo_dock_set_blend_alpha ();  // to have a transparency square.
-	else
-		glBlendFunc (GL_SRC_ALPHA, GL_ONE);  // the capsule "erase" the background.*/
+	
 	glEnable(GL_TEXTURE);
 	_cairo_dock_set_blend_alpha ();
 	
@@ -223,41 +213,22 @@ static void _draw_rotating_icon (Icon *pIcon, CairoDock *pDock, CDAnimationData 
 		break;
 	}
 	glPopMatrix ();
-}
+}*/
 
-static void render (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, cairo_t *pCairoContext)
+static void render (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, CairoIconRenderParams *pars, cairo_t *pCairoContext)
 {
 	if (pCairoContext)
 	{
 		double fWidthFactor = pData->fRotateWidthFactor;
-		pIcon->fWidthFactor *= fWidthFactor;
-		cairo_save (pCairoContext);
-		
-		if (pDock->container.bIsHorizontal)
-			cairo_translate (pCairoContext,
-				pIcon->fWidth * pIcon->fScale * (1 - fWidthFactor) / 2,
-				1.);
-		else
-			cairo_translate (pCairoContext,
-				1.,
-				pIcon->fWidth * pIcon->fScale * (1 - fWidthFactor) / 2);
-		
-		cairo_dock_draw_icon_cairo (pIcon, pDock, pCairoContext);
-		
-		cairo_restore (pCairoContext);
-		
-		pIcon->fWidthFactor /= fWidthFactor;
+		pars->sx *= fWidthFactor;
+		cairo_dock_draw_icon_cairo (pIcon, pDock, pCairoContext, pars);
+		pars->sx /= fWidthFactor;
 	}
-	else
+	else return; /*
 	{
 		double fAlpha = pIcon->fAlpha;
-		/**if (pData->fPulseAlpha != 0 && myConfig.bPulseSameShape)
-		{
-			_cairo_dock_set_alpha (pIcon->fAlpha * (1. - .5 * pData->fPulseAlpha));
-			///pIcon->fAlpha *= 1. - .5 * pData->fPulseAlpha;
-		}
-		else*/
-			glColor4f(myConfig.pMeshColor[0], myConfig.pMeshColor[1], myConfig.pMeshColor[2], pIcon->fAlpha);  // ici on peut donner une teinte aux reflets chrome.
+		glColor4f(myConfig.pMeshColor[0], myConfig.pMeshColor[1], myConfig.pMeshColor[2], pIcon->fAlpha);  // ici on peut donner une teinte aux reflets chrome.
+		
 		if (myConfig.pMeshColor[3] == 1)
 			glBlendFunc (GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 		else
@@ -316,7 +287,7 @@ static void render (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, cairo
 		}
 		pIcon->fAlpha = fAlpha;
 		pData->bHasBeenPulsed = myConfig.bPulseSameShape;
-	}
+	} */
 }
 
 

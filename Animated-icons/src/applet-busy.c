@@ -49,57 +49,26 @@ static gboolean update (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, d
 	return (pData->pBusyImage->iCurrentFrame > fPrevFrame);
 }
 
-static void post_render (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, cairo_t *pCairoContext)
+static void post_render (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, CairoIconRenderParams *pars, cairo_t *pCairoContext)
 {
 	cd_return_if_fail (pData->pBusyImage);
 	
-	double s = MIN (pIcon->fScale * pIcon->fWidth, pIcon->fScale * pIcon->fHeight) * myConfig.fBusySize;  // size of the drawing (square)
+	double s = MIN (pars->w * pars->sx, pars->h * pars->sy) * myConfig.fBusySize;  // size of the drawing (square)
 	if (pCairoContext)
 	{
 		cairo_dock_apply_image_buffer_surface_at_size (pData->pBusyImage, pCairoContext,
 			s, s,  // s x s
-			(pIcon->fWidth * pIcon->fScale - s)/2, (pIcon->fHeight * pIcon->fScale - s)/2,  // centered on the icon
+			pars->x + pars->dx + (pars->w - s) * 0.5, pars->y + pars->dy + (pars->h - s) * 0.5, // centered on the icon
 			1.);
-		/**cairo_translate (pCairoContext,
-			pIcon->fWidth * pIcon->fScale / 2,
-			pIcon->fHeight * pIcon->fScale / 2);
-		
-		
-		cairo_save (pCairoContext);
-
-		cairo_translate (pCairoContext,
-			pIcon->fWidth * pIcon->fScale / 2,
-			pIcon->fHeight * pIcon->fScale / 2);
-		double z = MIN (pIcon->fScale * pIcon->fWidth / (pData->pBusyImage->iWidth / pData->pBusyImage->iNbFrames), pIcon->fScale * pIcon->fHeight / pData->pBusyImage->iHeight) * myConfig.fBusySize;
-		cairo_scale (pCairoContext, z, z);
-
-		cairo_translate (pCairoContext,
-			-pData->pBusyImage->iWidth/pData->pBusyImage->iNbFrames/2,
-			-pData->pBusyImage->iHeight/2);
-
-		cairo_dock_apply_image_buffer_surface (pData->pBusyImage, pCairoContext);
-
-		cairo_restore (pCairoContext);*/
 	}
 	else
 	{
+		/** TODO: render part of a texture !!
 		_cairo_dock_enable_texture ();
 		_cairo_dock_set_blend_over ();
 		_cairo_dock_set_alpha (1.);
 		cairo_dock_apply_image_buffer_texture_at_size (pData->pBusyImage, s, s, 0, 0);
-		_cairo_dock_disable_texture ();
-		/**_cairo_dock_enable_texture ();
-		if (pIcon->fAlpha == 1)
-			_cairo_dock_set_blend_over ();
-		else
-			_cairo_dock_set_blend_alpha ();
-
-		double z = MIN (pIcon->fScale * pIcon->fWidth / (pData->pBusyImage->iWidth / pData->pBusyImage->iNbFrames), pIcon->fScale * pIcon->fHeight / pData->pBusyImage->iHeight) * myConfig.fBusySize;
-		glScalef (z, z, 1.);
-
-		cairo_dock_apply_image_buffer_texture (pData->pBusyImage);
-
-		_cairo_dock_disable_texture ();*/
+		_cairo_dock_disable_texture (); */
 	}
 }
 

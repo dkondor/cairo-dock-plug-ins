@@ -133,11 +133,11 @@ CD_APPLET_RESET_DATA_BEGIN
 		glDeleteTextures (1, &myData.iSpotFrontTexture);
 	if (myData.iRaysTexture != 0)
 		glDeleteTextures (1, &myData.iRaysTexture);
-	
+/*	
 	if (myData.iCallList[CD_SQUARE_MESH] != 0)
 		glDeleteLists (myData.iCallList[CD_SQUARE_MESH], 1);
 	if (myData.iCallList[CD_CUBE_MESH] != 0)
 		glDeleteLists (myData.iCallList[CD_CUBE_MESH], 1);
 	if (myData.iCallList[CD_CAPSULE_MESH] != 0)
-		glDeleteLists (myData.iCallList[CD_CAPSULE_MESH], 1);
+		glDeleteLists (myData.iCallList[CD_CAPSULE_MESH], 1); */
 CD_APPLET_RESET_DATA_END

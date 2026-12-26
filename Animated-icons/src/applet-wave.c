@@ -25,6 +25,7 @@
 #include "applet-notifications.h"
 #include "applet-wave.h"
 
+/*
 static inline void _init_wave (GLfloat *pVertices, GLfloat *pCoords)
 {
 	// point bas gauche.
@@ -246,10 +247,7 @@ static void render (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, cairo
 		glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 		glTexEnvi (GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE); // Le mode de combinaison des textures
 		glTexEnvi (GL_TEXTURE_ENV, GL_COMBINE_ALPHA_EXT, GL_MODULATE);  // multiplier les alpha.
-		/*glEnable(GL_TEXTURE_GEN_S);                                // generation texture en S
-		glEnable(GL_TEXTURE_GEN_T);        // et en T
-		glTexGeni(GL_S, GL_TEXTURE_GEN_MODE, GL_OBJECT_LINEAR); // la je veux un mapping tout ce qu'il y a de plus classique
-		glTexGeni(GL_T, GL_TEXTURE_GEN_MODE, GL_OBJECT_LINEAR);*/
+		
 		glEnableClientState (GL_TEXTURE_COORD_ARRAY);
 		glEnableClientState (GL_VERTEX_ARRAY);
 		
@@ -279,9 +277,10 @@ static void render (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, cairo
 	glDisable (GL_BLEND);
 }
 
-
+*/
 void cd_animations_register_wave (void)
 {
+	return; /*
 	CDAnimation *pAnimation = &myData.pAnimations[CD_ANIMATIONS_WAVE];
 	pAnimation->cName = "wave";
 	pAnimation->cDisplayedName = D_("Wave");
@@ -292,5 +291,5 @@ void cd_animations_register_wave (void)
 	pAnimation->update = update;
 	pAnimation->render = render;
 	pAnimation->post_render = NULL;
-	cd_animations_register_animation (pAnimation);
+	cd_animations_register_animation (pAnimation); */
 }

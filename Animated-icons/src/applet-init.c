@@ -19,7 +19,7 @@
 
 #include "stdlib.h"
 
-#include "chrome-tex.h"
+// #include "chrome-tex.h"
 
 #include "applet-config.h"
 #include "applet-blink.h"
@@ -68,6 +68,14 @@ CD_APPLET_INIT_BEGIN
 		(GldiNotificationFunc) cd_animations_update_icon,
 		GLDI_RUN_AFTER, NULL);
 	gldi_object_register_notification (&myIconObjectMgr,
+		NOTIFICATION_PRE_RENDER_ICON,
+		(GldiNotificationFunc) cd_animations_pre_render_icon,
+		GLDI_RUN_FIRST, NULL);
+	gldi_object_register_notification (&myIconObjectMgr,
+		NOTIFICATION_PRE_RENDER_ICON,
+		(GldiNotificationFunc) cd_animations_render_icon_background,
+		GLDI_RUN_AFTER, NULL);
+	gldi_object_register_notification (&myIconObjectMgr,
 		NOTIFICATION_RENDER_ICON,
 		(GldiNotificationFunc) cd_animations_render_icon,
 		GLDI_RUN_FIRST, NULL);
@@ -114,6 +122,12 @@ CD_APPLET_STOP_BEGIN
 		NOTIFICATION_UPDATE_ICON,
 		(GldiNotificationFunc) cd_animations_update_icon, NULL);
 	gldi_object_remove_notification (&myIconObjectMgr,
+		NOTIFICATION_PRE_RENDER_ICON,
+		(GldiNotificationFunc) cd_animations_pre_render_icon, NULL);
+	gldi_object_remove_notification (&myIconObjectMgr,
+		NOTIFICATION_PRE_RENDER_ICON,
+		(GldiNotificationFunc) cd_animations_render_icon_background, NULL);
+	gldi_object_remove_notification (&myIconObjectMgr,
 		NOTIFICATION_RENDER_ICON,
 		(GldiNotificationFunc) cd_animations_render_icon, NULL);
 	gldi_object_remove_notification (&myIconObjectMgr,
@@ -132,6 +146,7 @@ CD_APPLET_STOP_BEGIN
 	{
 		pAnimation = &myData.pAnimations[i];
 		cairo_dock_unregister_animation (pAnimation->cName);
+		if (pAnimation->free_data) pAnimation->free_data ();
 	}
 	
 	gldi_icons_foreach ((GldiIconFunc)_free_data_on_icon, NULL);
@@ -158,7 +173,7 @@ CD_APPLET_RELOAD_BEGIN
 				glDeleteTextures (1, &myData.iChromeTexture);
 				myData.iChromeTexture = 0;
 			}
-			if (myData.iCallList[CD_CUBE_MESH] != 0)
+/*			if (myData.iCallList[CD_CUBE_MESH] != 0)
 			{
 				glDeleteLists (myData.iCallList[CD_CUBE_MESH], 1);
 				myData.iCallList[CD_CUBE_MESH] = 0;
@@ -172,11 +187,11 @@ CD_APPLET_RELOAD_BEGIN
 			{
 				glDeleteLists (myData.iCallList[CD_SQUARE_MESH], 1);
 				myData.iCallList[CD_SQUARE_MESH] = 0;
-			}
+			} */
 		}
 		else
 		{
-			if (myConfig.iMeshType != CD_CUBE_MESH && myData.iCallList[CD_CUBE_MESH] != 0)
+/*			if (myConfig.iMeshType != CD_CUBE_MESH && myData.iCallList[CD_CUBE_MESH] != 0)
 			{
 				glDeleteLists (myData.iCallList[CD_CUBE_MESH], 1);
 				myData.iCallList[CD_CUBE_MESH] = 0;
@@ -188,7 +203,7 @@ CD_APPLET_RELOAD_BEGIN
 			}
 			
 			if (myData.iCallList[myConfig.iMeshType] == 0)
-				myData.iCallList[myConfig.iMeshType] = cd_animations_load_mesh (myConfig.iMeshType);
+				myData.iCallList[myConfig.iMeshType] = cd_animations_load_mesh (myConfig.iMeshType); */
 		}
 		
 		if (myConfig.iSpotDuration == 0)
