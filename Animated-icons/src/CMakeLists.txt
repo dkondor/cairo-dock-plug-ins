@@ -22,6 +22,8 @@ SET(cd-Animated-icons_LIB_SRCS
 
 add_library(${PACKAGE_ANIMATED_ICONS} SHARED ${cd-Animated-icons_LIB_SRCS})
 
+add_subdirectory(shaders)
+
 ########### compil ###############
 add_definitions (-DMY_APPLET_SHARE_DATA_DIR="${animated_iconsdatadir}")
 add_definitions (-DMY_APPLET_PREVIEW_FILE="preview.jpg")
