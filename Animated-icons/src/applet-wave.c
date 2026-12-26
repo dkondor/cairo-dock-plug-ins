@@ -52,16 +52,14 @@ static inline void _init_wave (GLfloat *pVertices, GLfloat *pCoords)
 	pCoords[6] = 1;
 	pCoords[7] = 0.;
 }
-
+*/
 static void init (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, double dt, gboolean bUseOpenGL)
 {
 	if (!bUseOpenGL)  // no cairo rendering (yet).
 		return;
 
-	_init_wave (pData->pVertices, pData->pCoords);
-	
-	pData->iNumActiveNodes = 4;
-	pData->fWavePosition = - myConfig.fWaveWidth / 2 + .01;  // on rajoute epsilon pour commencer avec 2 points.
+	// pData->iNumActiveNodes = 4;
+	pData->fWavePosition = - myConfig.fWaveWidth / 2 - .05;
 }
 
 
@@ -69,218 +67,114 @@ static gboolean update (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, d
 {
 	if (!bUseOpenGL)  // no cairo rendering (yet).
 		return FALSE;
-
-	GLfloat *pVertices = pData->pVertices;
-	GLfloat *pCoords = pData->pCoords;
-	
-	double p = pData->fWavePosition, w = myConfig.fWaveWidth;
-	if (p + w/2 < 0 || p - w/2 > 1)  // la vague est entierement en-dehors du cote.
-	{
-		_init_wave (pVertices, pCoords);  // on s'assure d'avoir au moins un carre.
-		pData->iNumActiveNodes = 4;
-	}
-	else
-	{
-		int j = 0;  // nombre de points calcules.
-		if (p - w/2 > 0)  // la vague n'englobe pas le point du bas.
-		{
-			pVertices[0] = -.5;
-			pVertices[1] = -.5;
-			pCoords[0] = 0.;
-			pCoords[1] = 1.;
-			j ++;
-		}
-		
-		double x, x_, y;  // position du point et du point precedent.
-		double a, a_;  // position sur la vague dans [-1, 1].
-		int n = CD_WAVE_NB_POINTS / 2;  // nbre de points pour une demi-vague (N est impair).
-		int i;
-		for (i = 0; i < CD_WAVE_NB_POINTS; i ++)  // on discretise la vague.
-		{
-			a = 1. * (i-n) / (n);  // position courante sur la vague, dans [-1, 1].
-			x = p + a * w/2;  // abscisse correspondante.
-			
-			a = 1. * (i-n) / n;  // position courante sur la vague, dans [-1, 1].
-			x = p + a * w/2;  // abscisse correspondante.
-			if (x < 0)  // le point sort par le bas.
-			{
-				a_ = 1. * (i+1-n) / n;
-				x_ = p + a_ * w/2;
-				if (x_ > 0)  // le point suivant est dedans.
-				{
-					y = myConfig.fWaveAmplitude * cos (G_PI/2 * a - x / (w/2) * G_PI/2);  // on depasse de x, donc on dephase d'autant.
-					x = 0.;  // coin de la texture.
-				}
-				else  // tout le segment est dehors, on zappe.
-					continue ;
-			}
-			else if (x > 1)  // le point sort par le haut.
-			{
-				a_ = 1. * (i-1-n) / n;
-				x_ = p + a_ * w/2;
-				if (x_ < 1)  // le point precedent est dedans.
-				{
-					y = myConfig.fWaveAmplitude * cos (G_PI/2 * a - (x-1) / (w/2) * G_PI/2);  // on depasse de x-1, donc on dephase d'autant.
-					x = 1.;  // coin de la texture.
-				}
-				else  // tout le segment est dehors, on zappe.
-					continue;
-			}
-			else  // le point est dans l'icone.
-				y = myConfig.fWaveAmplitude * cos (G_PI/2 * a);
-			
-			pVertices[4*j] = -.5 - y;
-			pVertices[4*j+1] = x - .5;
-			pCoords[4*j] = 0.;
-			pCoords[4*j+1] = 1. - x;
-			j ++;
-		}
-		
-		if (p + w/2 < 1)  // la vague n'englobe pas le point du haut.
-		{
-			pVertices[4*j] = -.5;
-			pVertices[4*j+1] = .5;
-			pCoords[4*j] = 0.;
-			pCoords[4*j+1] = 0.;
-			j ++;
-		}
-		
-		for (i = 0; i < j; i ++)  // on complete l'autre cote symetriquement.
-		{
-			pVertices[4*i+2] = - pVertices[4*i];
-			pVertices[4*i+3] = pVertices[4*i+1];
-			pCoords[4*i+2] = 1.;
-			pCoords[4*i+3] = pCoords[4*i+1];
-		}
-		pData->iNumActiveNodes = 2*j;
-	}
 	
 	pData->fWavePosition += dt / myConfig.iWaveDuration;
 	
 	cairo_dock_redraw_container (CAIRO_CONTAINER (pDock));
 	
-	gboolean bContinue = (pData->fWavePosition - w/2 < 1);
+	gboolean bContinue = (pData->fWavePosition - myConfig.fWaveWidth/2 < 1);
 	if (! bContinue && bRepeat)
-		pData->fWavePosition = - myConfig.fWaveWidth / 2;
+	{
+		pData->fWavePosition = - myConfig.fWaveWidth / 2 - .05;
+		bContinue = TRUE;
+	}
 	return bContinue;
 }
 
 
-static void render (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, cairo_t *pCairoContext)
+static GLuint s_program = 0;
+static GLuint s_grid_pts = 0; // vertex buffer (uploaded only once)
+static GLuint s_grid_pts_loc = 0; // attrib location for the above
+static GLuint s_tr = 0; // 2D transform (icon location and size)
+static GLuint s_tex = 0; // texture location
+static GLuint s_aa = 0; // alpha uniform
+static GLuint s_wave_pos = 0;
+static GLuint s_wave_ampl = 0;
+static GLuint s_wave_width = 0;
+
+static void prepare_wave (void)
+{
+	if (!g_bUseOpenGL) return;
+	
+	cd_return_if_fail (s_program == 0);
+	
+	cd_return_if_fail (gldi_gl_offscreen_context_make_current ());
+	
+	s_program = gldi_gl_create_program_from_files (MY_APPLET_SHARE_DATA_DIR"/wave_vert.glsl", MY_APPLET_SHARE_DATA_DIR"/wave_frag.glsl");
+	if (!s_program) return; // warning already shown
+	
+	s_grid_pts_loc = glGetAttribLocation (s_program, "position");
+	s_tr = glGetUniformLocation (s_program, "tr");
+	s_tex = glGetUniformLocation (s_program, "tex");
+	s_aa = glGetUniformLocation (s_program, "aa");
+	s_wave_pos = glGetUniformLocation (s_program, "wave_pos");
+	s_wave_ampl = glGetUniformLocation (s_program, "wave_ampl");
+	s_wave_width = glGetUniformLocation (s_program, "wave_width");
+	
+	const GLfloat vertex_coords[] = {
+		 1.f,  1.f,
+		 1.f, -1.f,
+		-1.f, -1.f,
+		-1.f,  1.f,
+	};
+	
+	glGenBuffers (1, &s_grid_pts);
+	glBindBuffer (GL_ARRAY_BUFFER, s_grid_pts);
+	glBufferData (GL_ARRAY_BUFFER, sizeof (vertex_coords), vertex_coords, GL_STATIC_DRAW);
+	glBindBuffer (GL_ARRAY_BUFFER, 0);
+}
+
+static void free_wave_data (void)
+{
+	if (!g_bUseOpenGL) return;
+	cd_return_if_fail (s_program != 0);
+	cd_return_if_fail (gldi_gl_offscreen_context_make_current ());
+	
+	glDeleteProgram (s_program);
+	glDeleteBuffers (1, &s_grid_pts);
+	s_program = 0;
+}
+
+static void render (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, CairoIconRenderParams *pars, cairo_t *pCairoContext)
 {
 	if (pCairoContext != NULL)  // no cairo rendering (yet).
 		return;
 
-	glPushMatrix ();
-	cairo_dock_set_icon_scale (pIcon, CAIRO_CONTAINER (pDock), 1.);
+	glUseProgram (s_program);
 	
-	glColor4f (1., 1., 1., pIcon->fAlpha);
-	glEnable(GL_BLEND);
-	if (pIcon->fAlpha == 1)
-		_cairo_dock_set_blend_pbuffer ();
-	else
-		_cairo_dock_set_blend_over ();
+	double sx = pars->sx;
+	pars->sx *= (1.0 + 2.0 * myConfig.fWaveAmplitude);
+	gldi_gl_apply_icon_transform (pars, FALSE, TRUE, s_tr);
+	pars->sx = sx;
 	
-	glTexEnvi (GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+	glUniform1f (s_aa, pIcon->fAlpha);
+	glUniform1i (s_tex, 0);
+	glUniform1f (s_wave_pos, pData->fWavePosition);
+	glUniform1f (s_wave_ampl, 2.0 * myConfig.fWaveAmplitude);
+	glUniform1f (s_wave_width, myConfig.fWaveWidth);
 	
-	glEnable(GL_TEXTURE_2D); // Je veux de la texture
-	glBindTexture(GL_TEXTURE_2D, pIcon->image.iTexture);
-	glPolygonMode(GL_FRONT, GL_FILL);
+	glActiveTexture (GL_TEXTURE0);
+	glBindTexture (GL_TEXTURE_2D, pIcon->image.iTexture);
+	glEnable (GL_BLEND);
+	glBlendFunc (GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 	
-	glEnableClientState (GL_TEXTURE_COORD_ARRAY);
-	glEnableClientState (GL_VERTEX_ARRAY);
-	
-	glTexCoordPointer (2, GL_FLOAT, 0, pData->pCoords);
-	glVertexPointer (2, GL_FLOAT, 0, pData->pVertices);
+	glBindBuffer (GL_ARRAY_BUFFER, s_grid_pts);
+	glEnableVertexAttribArray (s_grid_pts_loc);
+	glVertexAttribPointer (s_grid_pts_loc, 2, GL_FLOAT, GL_FALSE, 0, 0);
 
-	glDrawArrays (GL_QUAD_STRIP, 0, pData->iNumActiveNodes);
+	glDrawArrays (GL_TRIANGLE_FAN, 0, 4);
+
+	glDisableVertexAttribArray (s_grid_pts_loc);
+	glBindBuffer (GL_ARRAY_BUFFER, 0);
+	glUseProgram (0);
 	
-	glPopMatrix ();
-	
-	if (pDock->container.bUseReflect)
-	{
-		glPushMatrix ();
-		// double fReflectRatio = pDock->iIconSize * myIconsParam.fReflectHeightRatio * pDock->container.fRatio / pIcon->fHeight / pIcon->fScale;
-		double fOffsetY = pIcon->fHeight * pIcon->fScale/2 + (pDock->iIconSize * myIconsParam.fReflectHeightRatio/2 + pIcon->fDeltaYReflection) * pDock->container.fRatio;
-		if (pDock->container.bIsHorizontal)
-		{
-			if (pDock->container.bDirectionUp)
-			{
-				fOffsetY = pIcon->fHeight * pIcon->fScale + pIcon->fDeltaYReflection;
-				glTranslatef (0., - fOffsetY, 0.);
-				glScalef (pIcon->fWidth * pIcon->fWidthFactor * pIcon->fScale, - pIcon->fHeight * pIcon->fScale, 1.);  // taille du reflet et on se retourne.
-			}
-			else
-			{
-				glTranslatef (0., fOffsetY, 0.);
-				glScalef (pIcon->fWidth * pIcon->fWidthFactor * pIcon->fScale, pDock->iIconSize * myIconsParam.fReflectHeightRatio * pDock->container.fRatio, 1.);
-			}
-		}
-		else
-		{
-			if (pDock->container.bDirectionUp)
-			{
-				glTranslatef (fOffsetY, 0., 0.);
-				glScalef (- pDock->iIconSize * myIconsParam.fReflectHeightRatio * pDock->container.fRatio, pIcon->fWidth * pIcon->fWidthFactor * pIcon->fScale, 1.);
-			}
-			else
-			{
-				glTranslatef (- fOffsetY, 0., 0.);
-				glScalef (pDock->iIconSize * myIconsParam.fReflectHeightRatio * pDock->container.fRatio, pIcon->fWidth * pIcon->fWidthFactor * pIcon->fScale, 1.);
-			}
-		}
-		
-		glActiveTexture(GL_TEXTURE0_ARB); // Go pour le multitexturing 1ere passe
-		glEnable(GL_TEXTURE_2D); // On active le texturing sur cette passe
-		glBindTexture(GL_TEXTURE_2D, pIcon->image.iTexture);
-		
-		glColor4f(1., 1., 1., myIconsParam.fAlbedo * pIcon->fAlpha);  // transparence du reflet.
-		glEnable(GL_BLEND);
-		glBlendFunc (1, 0);
-		glTexEnvi (GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
-		
-		glActiveTexture(GL_TEXTURE1_ARB); // Go pour le texturing 2eme passe
-		glEnable(GL_TEXTURE_2D);
-		glBindTexture(GL_TEXTURE_2D, g_pGradationTexture[pDock->container.bIsHorizontal]);
-		glColor4f(1., 1., 1., 1.);  // transparence du reflet.
-		glEnable(GL_BLEND);
-		glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-		glTexEnvi (GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE); // Le mode de combinaison des textures
-		glTexEnvi (GL_TEXTURE_ENV, GL_COMBINE_ALPHA_EXT, GL_MODULATE);  // multiplier les alpha.
-		
-		glEnableClientState (GL_TEXTURE_COORD_ARRAY);
-		glEnableClientState (GL_VERTEX_ARRAY);
-		
-		glTexCoordPointer (2, GL_FLOAT, 0, pData->pCoords);
-		glVertexPointer (2, GL_FLOAT, 0, pData->pVertices);
-		
-		glDrawArrays (GL_QUAD_STRIP, 0, pData->iNumActiveNodes);
-		
-		glActiveTexture(GL_TEXTURE1_ARB);
-		glDisable(GL_TEXTURE_2D);
-		glDisableClientState (GL_TEXTURE_COORD_ARRAY);
-		glDisableClientState (GL_VERTEX_ARRAY);
-		glDisable(GL_TEXTURE_GEN_S);
-		glDisable(GL_TEXTURE_GEN_T);
-		glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
-		glActiveTexture(GL_TEXTURE0_ARB);
-		glDisable(GL_TEXTURE_2D);
-		glDisable(GL_TEXTURE_GEN_S);
-		glDisable(GL_TEXTURE_GEN_T);
-		
-		glPopMatrix ();
-	}
-	
-	glDisableClientState (GL_TEXTURE_COORD_ARRAY);
-	glDisableClientState (GL_VERTEX_ARRAY);
-	glDisable (GL_TEXTURE_2D);
-	glDisable (GL_BLEND);
+	//!! TODO: reflection !!
 }
 
-*/
 void cd_animations_register_wave (void)
 {
-	return; /*
+	prepare_wave ();
+	
 	CDAnimation *pAnimation = &myData.pAnimations[CD_ANIMATIONS_WAVE];
 	pAnimation->cName = "wave";
 	pAnimation->cDisplayedName = D_("Wave");
@@ -291,5 +185,6 @@ void cd_animations_register_wave (void)
 	pAnimation->update = update;
 	pAnimation->render = render;
 	pAnimation->post_render = NULL;
-	cd_animations_register_animation (pAnimation); */
+	pAnimation->free_data = free_wave_data;
+	cd_animations_register_animation (pAnimation);
 }

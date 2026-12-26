@@ -27,32 +27,6 @@
 
 #define l0 .33
 
-static GLfloat pTexPts[2][2][2] = {{{0.0, 0.0}, {1.0, 0.0}}, {{0.0, 1.0}, {1.0, 1.0}}};
-// static GLfloat pColorPts[2][2][4] = {{{1., 1., 1., 1.}, {1., 1., 1., 1.}}, {{1., 1., 1., 0.}, {1., 1., 1., 0.}}};
-GLfloat colorPoints[4][4][4] =
-{
-	{
-		{1.0, 1.0, 1.0, 1.0},
-		{1.0, 1.0, 1.0, 1.0},
-		{1.0, 1.0, 1.0, 1.0},
-		{1.0, 1.0, 1.0, 1.0}},
-	{
-		{1.0, 1.0, 1.0, .067},
-		{1.0, 1.0, 1.0, .067},
-		{1.0, 1.0, 1.0, .067},
-		{1.0, 1.0, 1.0, .067}},
-	{
-		{1.0, 1.0, 1.0, .033},
-		{1.0, 1.0, 1.0, .033},
-		{1.0, 1.0, 1.0, .033},
-		{1.0, 1.0, 1.0, .033}},
-	{
-		{1.0, 1.0, 1.0, .0},
-		{1.0, 1.0, 1.0, .0},
-		{1.0, 1.0, 1.0, .0},
-		{1.0, 1.0, 1.0, .0}}
-};
-
 static void init (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, double dt, gboolean bUseOpenGL)
 {
 	if (bUseOpenGL)
@@ -102,7 +76,7 @@ static void init (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, double 
 	}
 }
 
-
+/*
 #define _pulled_by2(i,j,s)\
 	pNode2 = &pData->gridNodes[i][j];\
 	dx = pNode2->x + pNode2->rk[s][2] - (pNode->x + pNode->rk[s][2]);\
@@ -115,7 +89,7 @@ static void init (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, double 
 	pNode->fx += k * dx * (1. - l0 / l);\
 	pNode->fy += k * dy * (1. - l0 / l);\
 	if (!bContinue && fabs (l - l0) > .005) bContinue = TRUE;
-
+*/
 #define _pulled_by(i,j)\
 	pNode2 = &pData->gridNodes[i][j];\
 	dx = pNode2->x - pNode->x;\
@@ -136,7 +110,7 @@ static void init (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, double 
     k_3 = f ( t_n + {h / 2}, y_n + {h / 2} k_2 )
     k_4 = f ( t_n + h, y_n + h k_3)
 Ici : X' = f(Xn), avec X = {vx, vy, x, y} et f = {sum(Fx), sum(Fy), d/dt, d/dt}*/
-
+/*
 static inline gboolean _calculate_forces (CDAnimationGridNode *pNode, int step, CDAnimationData *pData)
 {
 	double k = myConfig.fSpringConstant;
@@ -263,7 +237,7 @@ gboolean cd_animations_update_wobbly2 (CairoDock *pDock, CDAnimationData *pData,
 	cairo_dock_redraw_container (CAIRO_CONTAINER (pDock));
 	return bContinue;
 }
-
+*/
 
 static gboolean update (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, double dt, gboolean bUseOpenGL, gboolean bRepeat)
 {
@@ -395,138 +369,128 @@ static gboolean update (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, d
 
 
 
-static void render (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, cairo_t *pCairoContext)
+static GLuint s_program = 0; // compiled program to use for rendering
+static GLuint s_grid_pts = 0; // vertex buffer (uploaded only once)
+static GLuint s_grid_ix = 0; // index buffer for the above
+static GLuint s_grid_pts_loc = 0; // attrib location for the above
+static GLsizei s_num_triangles = 0; // number of triangles in s_grid_ix
+static GLuint s_ctrl_pts = 0; // control points (4x4x2 uniform)
+static GLuint s_tr = 0; // 2D transform (icon location and size)
+static GLuint s_tex = 0; // texture location
+static GLuint s_aa = 0; // alpha uniform
+
+static void prepare_wobbly (void)
+{
+	if (!g_bUseOpenGL) return;
+	
+	cd_return_if_fail (s_program == 0);
+	
+	cd_return_if_fail (gldi_gl_offscreen_context_make_current ());
+	
+	s_program = gldi_gl_create_program_from_files (MY_APPLET_SHARE_DATA_DIR"/wobbly_vert.glsl", NULL);
+	if (!s_program) return; // warning already shown
+	
+	s_grid_pts_loc = glGetAttribLocation (s_program, "position");
+	s_ctrl_pts = glGetUniformLocation (s_program, "ctrl_pts");
+	s_tr = glGetUniformLocation (s_program, "tr");
+	s_tex = glGetUniformLocation (s_program, "tex");
+	s_aa = glGetUniformLocation (s_program, "aa");
+	
+	GLfloat *pts = g_new (GLfloat, myConfig.iNbGridNodes * myConfig.iNbGridNodes * 2);
+	int i, j;
+	for (i = 0; i < myConfig.iNbGridNodes; i++) for (j = 0; j < myConfig.iNbGridNodes; j++)
+	{
+		pts[2 * i * myConfig.iNbGridNodes + 2 * j    ] = ((double)i) / (myConfig.iNbGridNodes - 1);
+		pts[2 * i * myConfig.iNbGridNodes + 2 * j + 1] = ((double)j) / (myConfig.iNbGridNodes - 1);
+	}
+	glGenBuffers (1, &s_grid_pts);
+	glBindBuffer (GL_ARRAY_BUFFER, s_grid_pts);
+	glBufferData (GL_ARRAY_BUFFER, sizeof (GLfloat) * myConfig.iNbGridNodes * myConfig.iNbGridNodes * 2, pts, GL_STATIC_DRAW);
+	glBindBuffer (GL_ARRAY_BUFFER, 0);
+	g_free (pts);
+	
+	s_num_triangles = 2 * (myConfig.iNbGridNodes - 1) * (myConfig.iNbGridNodes - 1);
+	GLushort *ix = g_new (GLushort, 3 * s_num_triangles);
+	for (i = 0; i < myConfig.iNbGridNodes - 1; i++) for (j = 0; j < myConfig.iNbGridNodes - 1; j++)
+	{
+		int base = 6 * i * (myConfig.iNbGridNodes - 1) + 6 * j;
+		
+		ix[base]     = i * myConfig.iNbGridNodes + j; // top left
+		ix[base + 1] = i * myConfig.iNbGridNodes + j + 1; // top right
+		ix[base + 2] = (i + 1) * myConfig.iNbGridNodes + j; // bottom left
+		
+		ix[base + 3] = (i + 1) * myConfig.iNbGridNodes + j; // bottom left
+		ix[base + 4] = i * myConfig.iNbGridNodes + j + 1; // top right
+		ix[base + 5] = (i + 1) * myConfig.iNbGridNodes + j + 1; // bottom right
+	}
+	glGenBuffers (1, &s_grid_ix);
+	glBindBuffer (GL_ELEMENT_ARRAY_BUFFER, s_grid_ix);
+	glBufferData (GL_ELEMENT_ARRAY_BUFFER, sizeof (GLushort) * 3 * s_num_triangles, ix, GL_STATIC_DRAW);
+	glBindBuffer (GL_ELEMENT_ARRAY_BUFFER, 0);
+	g_free (ix);
+}
+
+static void free_wobbly_data (void)
+{
+	if (!g_bUseOpenGL) return;
+	cd_return_if_fail (s_program != 0);
+	cd_return_if_fail (gldi_gl_offscreen_context_make_current ());
+	
+	glDeleteProgram (s_program);
+	glDeleteBuffers (1, &s_grid_pts);
+	glDeleteBuffers (1, &s_grid_ix);
+	s_program = 0;
+}
+
+static void render (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, CairoIconRenderParams *pars, cairo_t *pCairoContext)
 {
 	if (pCairoContext)
 	{
-		pIcon->fWidthFactor *= pData->fWobblyWidthFactor;
-		pIcon->fHeightFactor *= pData->fWobblyHeightFactor;
-		cairo_save (pCairoContext);
+		pars->sx *= pData->fWobblyWidthFactor;
+		pars->sy *= pData->fWobblyHeightFactor;
 		
-		if (pDock->container.bIsHorizontal)
-			cairo_translate (pCairoContext,
-				pIcon->fWidth * pIcon->fScale * (1 - pIcon->fWidthFactor) / 2,
-				pIcon->fHeight * pIcon->fScale * (1 - pIcon->fHeightFactor) / 2);
-		else
-			cairo_translate (pCairoContext,
-				pIcon->fHeight * pIcon->fScale * (1 - pIcon->fHeightFactor) / 2,
-				pIcon->fWidth * pIcon->fScale * (1 - pIcon->fWidthFactor) / 2);
+		cairo_dock_draw_icon_cairo (pIcon, pDock, pCairoContext, pars);
 		
-		cairo_dock_draw_icon_cairo (pIcon, pDock, pCairoContext);
-		
-		cairo_restore (pCairoContext);
-		
-		pIcon->fWidthFactor /= pData->fWobblyWidthFactor;
-		pIcon->fHeightFactor /= pData->fWobblyHeightFactor;
+		pars->sx /= pData->fWobblyWidthFactor;
+		pars->sy /= pData->fWobblyHeightFactor;
 	}
 	else
 	{
-		glPushMatrix ();
-		cairo_dock_set_icon_scale (pIcon, CAIRO_CONTAINER (pDock), 1.);
+		if (!s_program) return;
 		
-		_cairo_dock_enable_texture ();  // enable texture, blend, and fill polygon
-		_cairo_dock_set_blend_pbuffer ();
-		_cairo_dock_set_alpha (pIcon->fAlpha);
+		glUseProgram (s_program);
 		
-		glBindTexture(GL_TEXTURE_2D, pIcon->image.iTexture);
+		glUniform1f (s_aa, pIcon->fAlpha);
+		glUniform1i (s_tex, 0);
+		gldi_gl_apply_icon_transform (pars, TRUE, TRUE, s_tr);
+		glUniform2fv (s_ctrl_pts, 16, &pData->pCtrlPts[0][0][0]);
 		
-		glEnable(GL_MAP2_VERTEX_3);  // active l'evaluateur 2D des sommets 3D
-		glEnable(GL_MAP2_TEXTURE_COORD_2);
+		glActiveTexture (GL_TEXTURE0);
+		glBindTexture (GL_TEXTURE_2D, pIcon->image.iTexture);
+		glEnable (GL_BLEND);
+		glBlendFunc (GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+
+		glBindBuffer (GL_ARRAY_BUFFER, s_grid_pts);
+		glBindBuffer (GL_ELEMENT_ARRAY_BUFFER, s_grid_ix);
+		glEnableVertexAttribArray (s_grid_pts_loc);
+		glVertexAttribPointer (s_grid_pts_loc, 2, GL_FLOAT, GL_FALSE, 0, 0);
+
+		glDrawElements (GL_TRIANGLES, 3 * s_num_triangles, GL_UNSIGNED_SHORT, 0);
+
+		glDisableVertexAttribArray (s_grid_pts_loc);
+		glBindBuffer (GL_ARRAY_BUFFER, 0);
+		glBindBuffer (GL_ELEMENT_ARRAY_BUFFER, 0);
+		glUseProgram (0);
 		
-		glMap2f(GL_MAP2_VERTEX_3, 0, 1, 3, 4,
-			0, 1, 12, 4, &pData->pCtrlPts[0][0][0]);
-		glMap2f(GL_MAP2_TEXTURE_COORD_2, 0, 1, 2, 2,
-			0, 1, 4, 2, &pTexPts[0][0][0]);
-		
-		glMapGrid2f(myConfig.iNbGridNodes, 0.0, 1.0, myConfig.iNbGridNodes, 0.0, 1.0);  // Pour definir une grille reguliere de 0.0 a 1.0 en n etapes en u et m etapes en v
-		glEvalMesh2(GL_FILL, 0, myConfig.iNbGridNodes, 0, myConfig.iNbGridNodes);  // Pour appliquer cette grille aux evaluateurs actives.
-		glPopMatrix ();
-		
-		if (pDock->container.bUseReflect)
-		{
-			glPushMatrix ();
-			// double fReflectRatio = pDock->iIconSize * myIconsParam.fReflectHeightRatio * pDock->container.fRatio / pIcon->fHeight / pIcon->fScale;
-			///double fOffsetY = pIcon->fHeight * pIcon->fScale/2 + (pDock->iIconSize * myIconsParam.fReflectHeightRatio/2 + pIcon->fDeltaYReflection) * pDock->container.fRatio;
-			double fOffsetY = pIcon->fHeight * pIcon->fScale + pIcon->fDeltaYReflection;
-			if (pDock->container.bIsHorizontal)
-			{
-				if (pDock->container.bDirectionUp)
-				{
-					//fOffsetY = pIcon->fHeight * pIcon->fScale + pIcon->fDeltaYReflection;
-					glTranslatef (0., - fOffsetY, 0.);
-					glScalef (pIcon->fWidth * pIcon->fWidthFactor * pIcon->fScale, - pIcon->fHeight * pIcon->fScale, 1.);  // taille du reflet et on se retourne.
-				}
-				else
-				{
-					glTranslatef (0., fOffsetY, 0.);
-					glScalef (pIcon->fWidth * pIcon->fWidthFactor * pIcon->fScale, - pIcon->fHeight * pIcon->fScale, 1.);
-				}
-			}
-			else
-			{
-				if (pDock->container.bDirectionUp)
-				{
-					//fOffsetY = pIcon->fHeight * pIcon->fScale + pIcon->fDeltaYReflection;
-					glTranslatef (fOffsetY, 0., 0.);
-					glScalef (- pIcon->fHeight * pIcon->fScale, pIcon->fWidth * pIcon->fWidthFactor * pIcon->fScale, 1.);
-				}
-				else
-				{
-					//fOffsetY = pIcon->fHeight * pIcon->fScale + pIcon->fDeltaYReflection;
-					glTranslatef (- fOffsetY, 0., 0.);
-					glScalef (- pIcon->fHeight * pIcon->fScale, pIcon->fWidth * pIcon->fWidthFactor * pIcon->fScale, 1.);
-				}
-			}
-			
-			///glActiveTextureARB(GL_TEXTURE0_ARB); // Go pour le multitexturing 1ere passe
-			glBindTexture(GL_TEXTURE_2D, pIcon->image.iTexture);
-			glColor4f(1.0f, 1.0f, 1.0f, myIconsParam.fAlbedo * pIcon->fAlpha / 2);  // transparence du reflet.
-			glBlendFuncSeparate (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA,
-				GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-			glEnable(GL_MAP2_TEXTURE_COORD_2);
-			glMap2f(GL_MAP2_TEXTURE_COORD_2, 0, 1, 2, 2,
-				0, 1, 4, 2, &pTexPts[0][0][0]);
-			
-			/*glActiveTextureARB(GL_TEXTURE1_ARB); // Go pour le texturing 2eme passe
-			glEnable(GL_TEXTURE_2D);
-			glBindTexture(GL_TEXTURE_2D, g_pGradationTexture[pDock->container.bIsHorizontal]);
-			glColor4f(1.0f, 1.0f, 1.0f, myIconsParam.fAlbedo * pIcon->fAlpha);  // transparence du reflet.  // myIconsParam.fAlbedo * pIcon->fAlpha
-			glEnable(GL_BLEND);
-			glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-			glTexEnvi (GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE); // Le mode de combinaison des textures
-			//glTexEnvi (GL_TEXTURE_ENV, GL_COMBINE_ALPHA_EXT, GL_MODULATE);  // multiplier les alpha.
-			glEnable(GL_MAP2_TEXTURE_COORD_2);
-			glMap2f(GL_MAP2_TEXTURE_COORD_2, 0, 1, 2, 2,
-				0, 1, 4, 2, &pTexPts[0][0][0]);*/
-			
-			/*glEnable(GL_MAP2_COLOR_4);
-			//glMap2f(GL_MAP2_COLOR_4, 0, 1, 4, 2,
-			//	0, 1, 8, 2, &pColorPts[0][0][0]);
-			glMap2f(GL_MAP2_COLOR_4, 0.0, 1.0, 4, 4,
-				0.0, 1.0, 16, 4, &colorPoints[0][0][0]);*/
-			glEvalMesh2(GL_FILL, 0, myConfig.iNbGridNodes, 0, myConfig.iNbGridNodes);
-			
-			/**glActiveTextureARB(GL_TEXTURE1_ARB);
-			glDisable(GL_TEXTURE_2D);
-			glDisable(GL_TEXTURE_GEN_S);
-			glDisable(GL_TEXTURE_GEN_T);
-			glActiveTextureARB(GL_TEXTURE0_ARB);
-			glDisable(GL_TEXTURE_2D);
-			glDisable(GL_TEXTURE_GEN_S);
-			glDisable(GL_TEXTURE_GEN_T);*/
-			glDisable(GL_MAP2_COLOR_4);
-			
-			glPopMatrix ();
-		}
-		glDisable(GL_MAP2_VERTEX_3);
-		glDisable(GL_MAP2_TEXTURE_COORD_2);
-		_cairo_dock_disable_texture ();
+		//!! TODO: reflection !!
 	}
 }
 
 
 void cd_animations_register_wobbly (void)
 {
+	prepare_wobbly ();
+	
 	CDAnimation *pAnimation = &myData.pAnimations[CD_ANIMATIONS_WOBBLY];
 	pAnimation->cName = "wobbly";
 	pAnimation->cDisplayedName = D_("Wobbly");
@@ -537,5 +501,6 @@ void cd_animations_register_wobbly (void)
 	pAnimation->update = update;
 	pAnimation->render = render;
 	pAnimation->post_render = NULL;
+	pAnimation->free_data = free_wobbly_data;
 	cd_animations_register_animation (pAnimation);
 }
