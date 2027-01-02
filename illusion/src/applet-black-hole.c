@@ -24,6 +24,7 @@
 #include "applet-struct.h"
 #include "applet-black-hole.h"
 
+/*
 #define SPIRAL_NB_PTS 31  // 1+2*15
 
 static inline void _calculate_grid (CDIllusionData *pData)
@@ -118,42 +119,96 @@ gboolean cd_illusion_init_black_hole (Icon *pIcon, CairoDock *pDock, CDIllusionD
 	
 	return TRUE;
 }
+*/
+
+gboolean cd_illusion_init_black_hole (Icon *pIcon, CairoDock *pDock, CDIllusionData *pData)
+{
+	return TRUE;
+}
+
+
+
+static GLuint s_program = 0; // compiled program to use for rendering
+static GLuint s_pts = 0; // vertex buffer (uploaded only once)
+static GLuint s_pts_loc = 0; // attrib location for the above
+static GLuint s_tr = 0; // 2D transform (icon location and size)
+static GLuint s_tex = 0; // texture location
+static GLuint s_aa = 0; // alpha uniform
+static GLuint s_t = 0; // current time
+static GLuint s_T = 0; // total time
+static GLuint s_a = 0; // attraction parameter
+static GLuint s_omega = 0; // rotation speed
+
+void cd_illusion_prepare_black_hole (void)
+{
+	if (!g_bUseOpenGL) return;
+	
+	cd_return_if_fail (s_program == 0);
+	
+	cd_return_if_fail (gldi_gl_offscreen_context_make_current ());
+	
+	s_program = gldi_gl_create_program_from_files (NULL, MY_APPLET_SHARE_DATA_DIR"/blackhole_frag.glsl");
+	if (!s_program) return; // warning already shown
+	
+	s_pts_loc = glGetAttribLocation (s_program, "position");
+	s_tr = glGetUniformLocation (s_program, "tr");
+	s_tex = glGetUniformLocation (s_program, "tex");
+	s_aa = glGetUniformLocation (s_program, "aa");
+	s_t = glGetUniformLocation (s_program, "t");
+	s_T = glGetUniformLocation (s_program, "T");
+	s_a = glGetUniformLocation (s_program, "a");
+	s_omega = glGetUniformLocation (s_program, "omega");
+	
+	GLfloat vert[] =  {1.f,  1.f, 1.f, -1.f, -1.f, -1.f, -1.f,  1.f};
+	glGenBuffers (1, &s_pts);
+	glBindBuffer (GL_ARRAY_BUFFER, s_pts);
+	glBufferData (GL_ARRAY_BUFFER, sizeof (vert), vert, GL_STATIC_DRAW);
+	glBindBuffer (GL_ARRAY_BUFFER, 0);
+}
 
 
 void cd_illusion_update_black_hole (Icon *pIcon, CairoDock *pDock, CDIllusionData *pData)
 {
-	_calculate_grid (pData);
+/*	_calculate_grid (pData);
 	
-	_update_coords (pData);
+	_update_coords (pData); */
 	
 	cairo_dock_redraw_container (CAIRO_CONTAINER (pDock));
 }
 
 //static float fCapsuleObjectPlaneS[4] = { 0.5f, 0., 0., 0. }; // pour un plaquages propre des textures
 //static float fCapsuleObjectPlaneT[4] = { 0., 0.5f, 0., 0. };  // le 2 c'est le 'c'.
-void cd_illusion_draw_black_hole_icon (Icon *pIcon, CairoDock *pDock, CDIllusionData *pData)
+void cd_illusion_draw_black_hole_icon (Icon *pIcon, CairoDock *pDock, CDIllusionData *pData, CairoIconRenderParams *pars)
 {
-	_cairo_dock_enable_texture ();
-	_cairo_dock_set_alpha (pIcon->fAlpha);
-	if (pIcon->fAlpha == 1)
-		_cairo_dock_set_blend_over ();
-	else
-		_cairo_dock_set_blend_alpha ();
-	glBindTexture(GL_TEXTURE_2D, pIcon->image.iTexture);
+	if (!s_program) return;
+		
+	glUseProgram (s_program);
 	
-	glPushMatrix ();
-	cairo_dock_set_icon_scale (pIcon, CAIRO_CONTAINER (pDock), 1.);
+	glUniform1f (s_aa, pIcon->fAlpha);
+	glUniform1i (s_tex, 0);
+	gldi_gl_apply_icon_transform (pars, TRUE, TRUE, s_tr);
 	
-	glEnableClientState (GL_TEXTURE_COORD_ARRAY);
-	glEnableClientState (GL_VERTEX_ARRAY);
+	float t = pData->fTime;
+	float T = myConfig.iBlackHoleDuration;
+	float a = myConfig.iAttraction;
+	float o = 2*G_PI*myConfig.fBlackHoleRotationSpeed;
+	glUniform1f (s_t, t);
+	glUniform1f (s_T, T);
+	glUniform1f (s_a, a);
+	glUniform1f (s_omega, o);
 	
-	glTexCoordPointer (2, GL_FLOAT, 2 * sizeof(GLfloat), pData->pBlackHoleCoords);
-	glVertexPointer (2, GL_FLOAT, 2 * sizeof(GLfloat), pData->pBlackHoleVertices);
-	glDrawArrays (GL_QUADS, 0, 4 * (SPIRAL_NB_PTS - 1) * (SPIRAL_NB_PTS - 1));
+	glActiveTexture (GL_TEXTURE0);
+	glBindTexture (GL_TEXTURE_2D, pIcon->image.iTexture);
+	glEnable (GL_BLEND);
+	glBlendFunc (GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 	
-	glPopMatrix ();
-	
-	glDisableClientState (GL_TEXTURE_COORD_ARRAY);
-	glDisableClientState (GL_VERTEX_ARRAY);
-	_cairo_dock_disable_texture ();
+	glBindBuffer (GL_ARRAY_BUFFER, s_pts);
+	glEnableVertexAttribArray (s_pts_loc);
+	glVertexAttribPointer (s_pts_loc, 2, GL_FLOAT, GL_FALSE, 0, 0);
+
+	glDrawArrays (GL_TRIANGLE_FAN, 0, 4);
+
+	glDisableVertexAttribArray (s_pts_loc);
+	glBindBuffer (GL_ARRAY_BUFFER, 0);
+	glUseProgram (0);
 }

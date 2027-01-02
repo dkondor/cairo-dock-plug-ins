@@ -24,6 +24,7 @@
 
 #include <cairo-dock.h>
 
+void cd_illusion_prepare_black_hole (void);
 
 gboolean cd_illusion_init_black_hole (Icon *pIcon, CairoDock *pDock, CDIllusionData *pData);
 
@@ -31,7 +32,7 @@ gboolean cd_illusion_init_black_hole (Icon *pIcon, CairoDock *pDock, CDIllusionD
 void cd_illusion_update_black_hole (Icon *pIcon, CairoDock *pDock, CDIllusionData *pData);
 
 
-void cd_illusion_draw_black_hole_icon (Icon *pIcon, CairoDock *pDock, CDIllusionData *pData);
+void cd_illusion_draw_black_hole_icon (Icon *pIcon, CairoDock *pDock, CDIllusionData *pData, CairoIconRenderParams *pars);
 
 
 #endif
