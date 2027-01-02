@@ -104,50 +104,143 @@ static void cd_animation_render_capsule (Icon *pIcon, CairoDock *pDock, gboolean
 	glDisable (GL_DEPTH_TEST);
 	glDisable (GL_BLEND);
 }
+*/
 
-static void cd_animation_render_cube (Icon *pIcon, CairoDock *pDock, gboolean bInvisibleBackground)
-{
-	glEnable (GL_DEPTH_TEST);
-	glEnable (GL_BLEND);
-	
-	glEnable(GL_TEXTURE);
-	_cairo_dock_set_blend_alpha ();
-	
-	glActiveTexture(GL_TEXTURE0); // Active multitexturing for the 1st time
-	glEnable(GL_TEXTURE_2D); // Enable texturing for this time
-	glBindTexture(GL_TEXTURE_2D, myData.iChromeTexture);
-	glEnable(GL_TEXTURE_GEN_S);                                // yes, we want a S generation
-	glEnable(GL_TEXTURE_GEN_T);
-	glTexGeni(GL_S, GL_TEXTURE_GEN_MODE, GL_SPHERE_MAP); // generation's type of coordinates for the texture
-	glTexGeni(GL_T, GL_TEXTURE_GEN_MODE, GL_SPHERE_MAP);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);  // for textures that are too large
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-	
-	glActiveTexture(GL_TEXTURE1); // Active multitexturing for the 2d time
-	glEnable(GL_TEXTURE_2D);
-	glBindTexture(GL_TEXTURE_2D, pIcon->image.iTexture);
-	//glColor4f(1., 1., 1., pIcon->fAlpha);
-	glTexEnvi (GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_COMBINE_EXT); // combination's mode of the textures
-	glTexEnvi (GL_TEXTURE_ENV, GL_COMBINE_RGB_EXT, GL_ADD);  /// it saturates ...
-	//glTexEnvi (GL_TEXTURE_ENV, GL_COMBINE_RGB_EXT, GL_MODULATE);
-	//glTexEnvf(GL_TEXTURE_ENV, GL_RGB_SCALE, 1.3);  // boost the combination
-	
-	glPolygonMode (GL_FRONT, GL_FILL);
-	glCallList (myData.iCallList[CD_CUBE_MESH]);
 
-	glActiveTexture(GL_TEXTURE1);
-	glDisable(GL_TEXTURE_2D);
-	glDisable(GL_TEXTURE_GEN_S);
-	glDisable(GL_TEXTURE_GEN_T);
-	glTexEnvf(GL_TEXTURE_ENV, GL_RGB_SCALE, 1.);
-	glActiveTexture(GL_TEXTURE0);
-	glDisable(GL_TEXTURE_2D);
-	glDisable(GL_TEXTURE_GEN_S);
-	glDisable(GL_TEXTURE_GEN_T);
-	glDisable (GL_DEPTH_TEST);
-	glDisable (GL_BLEND);
+static GLuint s_cube_program = 0; // compiled program to use for rendering
+static GLuint s_cube_vert = 0; // vertex buffer
+static GLuint s_cube_texc = 0; // texture coordinates buffer
+static GLuint s_cube_vert_loc = 0; // vertex buffer location
+static GLuint s_cube_texc_loc = 0; // texture coordinates location
+static GLuint s_cube_tr = 0; // 2D transform (icon location and size)
+static GLuint s_cube_rot = 0; // 3D rotation
+static GLuint s_cube_tex = 0; // texture location
+static GLuint s_cube_aa = 0; // alpha uniform
+
+static void prepare_cube ()
+{	
+	if (!g_bUseOpenGL) return;
+	
+	cd_return_if_fail (s_cube_program == 0);
+	
+	cd_return_if_fail (gldi_gl_offscreen_context_make_current ());
+	
+	s_cube_program = gldi_gl_create_program_from_files (MY_APPLET_SHARE_DATA_DIR"/rot_cube_vert.glsl", NULL);
+	if (!s_cube_program) return; // warning already shown
+	
+	s_cube_vert_loc = glGetAttribLocation (s_cube_program, "position");
+	s_cube_texc_loc = glGetAttribLocation (s_cube_program, "texcoord");
+	s_cube_tr = glGetUniformLocation (s_cube_program, "tr");
+	s_cube_rot = glGetUniformLocation (s_cube_program, "rot");
+	s_cube_tex = glGetUniformLocation (s_cube_program, "tex");
+	s_cube_aa = glGetUniformLocation (s_cube_program, "aa");
+	
+	GLfloat cube_vert[] = {
+		// front
+		-1.0, -1.0,  1.0,   1.0, -1.0,  1.0,  -1.0,  1.0,  1.0,
+		 1.0, -1.0,  1.0,  -1.0,  1.0,  1.0,   1.0,  1.0,  1.0,
+		// back
+		-1.0, -1.0, -1.0,   1.0, -1.0, -1.0,  -1.0,  1.0, -1.0,
+		 1.0, -1.0, -1.0,  -1.0,  1.0, -1.0,   1.0,  1.0, -1.0,
+		// top
+		-1.0,  1.0, -1.0,   1.0,  1.0, -1.0,  -1.0,  1.0,  1.0,
+		 1.0,  1.0, -1.0,  -1.0,  1.0,  1.0,   1.0,  1.0,  1.0,
+		// bottom
+		-1.0, -1.0, -1.0,   1.0, -1.0, -1.0,  -1.0, -1.0,  1.0,
+		 1.0, -1.0, -1.0,  -1.0, -1.0,  1.0,   1.0, -1.0,  1.0,
+		// right
+		 1.0, -1.0, -1.0,   1.0, -1.0,  1.0,   1.0,  1.0, -1.0,
+		 1.0, -1.0,  1.0,   1.0,  1.0, -1.0,   1.0,  1.0,  1.0,
+		// left
+		-1.0, -1.0, -1.0,  -1.0, -1.0,  1.0,  -1.0,  1.0, -1.0,
+		-1.0, -1.0,  1.0,  -1.0,  1.0, -1.0,  -1.0,  1.0,  1.0
+	};
+	GLfloat cube_texc[] = {
+		0.0, 1.0,  1.0, 1.0,  0.0, 0.0,  1.0, 1.0,  0.0, 0.0,  1.0, 0.0,
+		0.0, 1.0,  1.0, 1.0,  0.0, 0.0,  1.0, 1.0,  0.0, 0.0,  1.0, 0.0,
+		0.0, 1.0,  1.0, 1.0,  0.0, 0.0,  1.0, 1.0,  0.0, 0.0,  1.0, 0.0,
+		0.0, 1.0,  1.0, 1.0,  0.0, 0.0,  1.0, 1.0,  0.0, 0.0,  1.0, 0.0,
+		0.0, 1.0,  1.0, 1.0,  0.0, 0.0,  1.0, 1.0,  0.0, 0.0,  1.0, 0.0,
+		0.0, 1.0,  1.0, 1.0,  0.0, 0.0,  1.0, 1.0,  0.0, 0.0,  1.0, 0.0
+	};
+	
+	GLuint tmp[2];
+	glGenBuffers (2, tmp);
+	s_cube_vert = tmp[0];
+	s_cube_texc = tmp[1];
+	glBindBuffer (GL_ARRAY_BUFFER, s_cube_vert);
+	glBufferData (GL_ARRAY_BUFFER, sizeof (cube_vert), cube_vert, GL_STATIC_DRAW);
+	glBindBuffer (GL_ARRAY_BUFFER, s_cube_texc);
+	glBufferData (GL_ARRAY_BUFFER, sizeof (cube_texc), cube_texc, GL_STATIC_DRAW);
+	glBindBuffer (GL_ARRAY_BUFFER, 0);
 }
 
+static void free_data (void)
+{
+	if (!g_bUseOpenGL) return;
+	cd_return_if_fail (s_cube_program != 0);
+	cd_return_if_fail (gldi_gl_offscreen_context_make_current ());
+	
+	glDeleteProgram (s_cube_program);
+	glDeleteBuffers (1, &s_cube_vert);
+	glDeleteBuffers (1, &s_cube_texc);
+	
+	s_cube_program = 0;
+}
+
+static void cd_animation_render_cube (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, CairoIconRenderParams *pars)
+{
+	glUseProgram (s_cube_program);
+	
+	glUniform1f (s_cube_aa, pIcon->fAlpha);
+	glUniform1i (s_cube_tex, 0);
+	
+	double s = 0.75 + 0.25 * pData->fAdjustFactor;
+	double sx = pars->sx;
+	double sy = pars->sy;
+	pars->sx *= s;
+	pars->sy *= s;
+	gldi_gl_apply_icon_transform (pars, TRUE, TRUE, s_cube_tr);
+	pars->sx = sx;
+	pars->sy = sy;
+	
+	double angle = pData->fRotationAngle / 180.0 * G_PI; // 0.785398163;
+	double s1 = sin (angle);
+	double c1 = cos (angle);
+	double s4 = sin (angle);
+	double c4 = cos (angle);
+	GLfloat mat2[] = {
+		 c1, -s1 * s4, s1 * c4,
+		  0,       c4,      s4,
+		-s1, -c1 * s4, c1 * c4
+	};
+	glUniformMatrix3fv (s_cube_rot, 1, GL_FALSE, mat2);
+	
+	glActiveTexture (GL_TEXTURE0);
+	glBindTexture (GL_TEXTURE_2D, pIcon->image.iTexture);
+	glEnable (GL_BLEND);
+	glBlendFunc (GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+
+	glBindBuffer (GL_ARRAY_BUFFER, s_cube_vert);
+	glEnableVertexAttribArray (s_cube_vert_loc);
+	glVertexAttribPointer (s_cube_vert_loc, 3, GL_FLOAT, GL_FALSE, 0, 0);
+	glBindBuffer (GL_ARRAY_BUFFER, s_cube_texc);
+	glEnableVertexAttribArray (s_cube_texc_loc);
+	glVertexAttribPointer (s_cube_texc_loc, 2, GL_FLOAT, GL_FALSE, 0, 0);
+	
+	glEnable (GL_DEPTH_TEST);
+	
+	glDrawArrays (GL_TRIANGLES, 0, 36);
+	
+	glDisable (GL_DEPTH_TEST);
+	glDisableVertexAttribArray (s_cube_vert_loc);
+	glDisableVertexAttribArray (s_cube_texc_loc);
+	glBindBuffer (GL_ARRAY_BUFFER, 0);
+	glUseProgram (0);
+}
+
+
+/*
 static void cd_animation_render_square (Icon *pIcon, CairoDock *pDock, gboolean bInvisibleBackground)
 {
 	glEnable (GL_DEPTH_TEST);
@@ -224,7 +317,7 @@ static void render (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, Cairo
 		cairo_dock_draw_icon_cairo (pIcon, pDock, pCairoContext, pars);
 		pars->sx /= fWidthFactor;
 	}
-	else return; /*
+	else cd_animation_render_cube (pIcon, pDock, pData, pars); /*
 	{
 		double fAlpha = pIcon->fAlpha;
 		glColor4f(myConfig.pMeshColor[0], myConfig.pMeshColor[1], myConfig.pMeshColor[2], pIcon->fAlpha);  // ici on peut donner une teinte aux reflets chrome.
@@ -355,6 +448,8 @@ static gboolean update (Icon *pIcon, CairoDock *pDock, CDAnimationData *pData, d
 
 void cd_animations_register_rotation (void)
 {
+	prepare_cube ();
+	
 	CDAnimation *pAnimation = &myData.pAnimations[CD_ANIMATIONS_ROTATE];
 	pAnimation->cName = "rotate";
 	pAnimation->cDisplayedName = D_("Rotate");
@@ -365,5 +460,6 @@ void cd_animations_register_rotation (void)
 	pAnimation->update = update;
 	pAnimation->render = render;
 	pAnimation->post_render = NULL;
+	pAnimation->free_data = free_data;
 	cd_animations_register_animation (pAnimation);
 }
