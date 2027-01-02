@@ -25,6 +25,7 @@
 #include "applet-notifications.h"
 #include "applet-struct.h"
 #include "applet-init.h"
+#include "applet-black-hole.h"
 
 
 CD_APPLET_DEFINE2_BEGIN (N_("illusion"),
@@ -42,6 +43,8 @@ CD_APPLET_INIT_BEGIN
 	if (! g_bUseOpenGL || ! CD_APPLET_RESERVE_DATA_SLOT ())
 		return;
 	
+	cd_illusion_prepare_black_hole ();
+	
 	gldi_object_register_notification (&myDockObjectMgr,
 		NOTIFICATION_REMOVE_ICON,
 		(GldiNotificationFunc) cd_illusion_on_remove_insert_icon,
@@ -54,6 +57,10 @@ CD_APPLET_INIT_BEGIN
 		NOTIFICATION_UPDATE_ICON,
 		(GldiNotificationFunc) cd_illusion_update_icon ,
 		GLDI_RUN_AFTER, NULL);
+	gldi_object_register_notification (&myIconObjectMgr,
+		NOTIFICATION_PRE_RENDER_ICON,
+		(GldiNotificationFunc) cd_illusion_pre_render_icon,
+		GLDI_RUN_FIRST, NULL);
 	gldi_object_register_notification (&myIconObjectMgr,
 		NOTIFICATION_RENDER_ICON,
 		(GldiNotificationFunc) cd_illusion_render_icon,
@@ -79,6 +86,9 @@ CD_APPLET_STOP_BEGIN
 	gldi_object_remove_notification (&myIconObjectMgr,
 		NOTIFICATION_UPDATE_ICON,
 		(GldiNotificationFunc) cd_illusion_update_icon, NULL);
+	gldi_object_remove_notification (&myIconObjectMgr,
+		NOTIFICATION_PRE_RENDER_ICON,
+		(GldiNotificationFunc) cd_illusion_pre_render_icon, NULL);
 	gldi_object_remove_notification (&myIconObjectMgr,
 		NOTIFICATION_RENDER_ICON,
 		(GldiNotificationFunc) cd_illusion_render_icon, NULL);

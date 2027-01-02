@@ -27,11 +27,13 @@
 
 gboolean cd_illusion_on_remove_insert_icon (gpointer pUserData, Icon *pIcon, CairoDock *pDock);
 
-gboolean cd_illusion_render_icon (gpointer pUserData, Icon *pIcon, CairoDock *pDock, gboolean *bHasBeenRendered, cairo_t *pCairoContext);
+gboolean cd_illusion_pre_render_icon (gpointer pUserData, Icon *pIcon, CairoDock *pDock,
+	cairo_t *pCairoContext, CairoIconRenderParams *pRenderPars);
 
+gboolean cd_illusion_render_icon (gpointer pUserData, Icon *pIcon, CairoDock *pDock, gboolean *bHasBeenRendered,
+	cairo_t *pCairoContext, CairoIconRenderParams *pRenderPars);
 
 gboolean cd_illusion_update_icon (gpointer pUserData, Icon *pIcon, CairoDock *pDock, gboolean *bContinueAnimation);
-
 
 gboolean cd_illusion_free_data (gpointer pUserData, Icon *pIcon);
 

@@ -55,13 +55,13 @@ gboolean cd_illusion_on_remove_insert_icon (gpointer pUserData, Icon *pIcon, Cai
 			iEffect = g_random_int_range (0, CD_ILLUSION_NB_EFFECTS);
 		switch (iEffect)
 		{
-			case CD_ILLUSION_EVAPORATE :
+/*			case CD_ILLUSION_EVAPORATE :
 				pData->iEffectDuration = myConfig.iEvaporateDuration;
 				pData->fTimeLimitPercent = .8;
 				if (pData->sens == -1)
 					pData->fTime = pData->iEffectDuration;  // on part a rebours.
 				bSartAnimation = cd_illusion_init_evaporate (pIcon, pDock, pData);
-			break ;
+			break ; */
 			case CD_ILLUSION_FADE_OUT :
 				pData->iEffectDuration = myConfig.iFadeOutDuration;
 				pData->fTimeLimitPercent = .75;
@@ -69,7 +69,7 @@ gboolean cd_illusion_on_remove_insert_icon (gpointer pUserData, Icon *pIcon, Cai
 					pData->fTime = pData->iEffectDuration;
 				bSartAnimation = cd_illusion_init_fade_out (pIcon, pDock, pData);
 			break ;
-			case CD_ILLUSION_EXPLODE :
+/*			case CD_ILLUSION_EXPLODE :
 				pData->iEffectDuration = myConfig.iExplodeDuration;
 				pData->fTimeLimitPercent = .9;
 				if (pData->sens == -1)
@@ -82,7 +82,7 @@ gboolean cd_illusion_on_remove_insert_icon (gpointer pUserData, Icon *pIcon, Cai
 				if (pData->sens == -1)
 					pData->fTime = pData->iEffectDuration;
 				bSartAnimation = cd_illusion_init_break (pIcon, pDock, pData);
-			break ;
+			break ; */
 			case CD_ILLUSION_BLACK_HOLE :
 				pData->iEffectDuration = myConfig.iBlackHoleDuration;
 				pData->fTimeLimitPercent = 1.;
@@ -90,13 +90,13 @@ gboolean cd_illusion_on_remove_insert_icon (gpointer pUserData, Icon *pIcon, Cai
 					pData->fTime = pData->iEffectDuration;
 				bSartAnimation = cd_illusion_init_black_hole (pIcon, pDock, pData);
 			break ;
-			case CD_ILLUSION_LIGHTNING :
+/*			case CD_ILLUSION_LIGHTNING :
 				pData->iEffectDuration = myConfig.iLightningDuration;
 				pData->fTimeLimitPercent = 1.;
 				if (pData->sens == -1)
 					pData->fTime = pData->iEffectDuration;
 				bSartAnimation = cd_illusion_init_lightning (pIcon, pDock, pData);
-			break ;
+			break ; */
 			default :
 			break ;
 		}
@@ -114,7 +114,21 @@ gboolean cd_illusion_on_remove_insert_icon (gpointer pUserData, Icon *pIcon, Cai
 }
 
 
-gboolean cd_illusion_render_icon (gpointer pUserData, Icon *pIcon, CairoDock *pDock, gboolean *bHasBeenRendered, cairo_t *pCairoContext)
+gboolean cd_illusion_pre_render_icon (gpointer pUserData, Icon *pIcon, CairoDock *pDock,
+	cairo_t *pCairoContext, CairoIconRenderParams *pRenderPars)
+{
+	CDIllusionData *pData = CD_APPLET_GET_MY_ICON_DATA (pIcon);
+	if (pData == NULL)
+		return GLDI_NOTIFICATION_LET_PASS;
+	
+	if (pData->iCurrentEffect == CD_ILLUSION_FADE_OUT) // note: this just adjusts the icon's alpha
+		cd_illusion_draw_fade_out_icon (pIcon, pDock, pData);
+	
+	return GLDI_NOTIFICATION_LET_PASS;
+}
+
+gboolean cd_illusion_render_icon (gpointer pUserData, Icon *pIcon, CairoDock *pDock, gboolean *bHasBeenRendered,
+	cairo_t *pCairoContext, CairoIconRenderParams *pRenderPars)
 {
 	if (pCairoContext != NULL || *bHasBeenRendered)
 		return GLDI_NOTIFICATION_LET_PASS;
@@ -128,9 +142,9 @@ gboolean cd_illusion_render_icon (gpointer pUserData, Icon *pIcon, CairoDock *pD
 			cd_illusion_draw_evaporate_icon (pIcon, pDock, pData);
 			*bHasBeenRendered = TRUE;
 		break ;
-		case CD_ILLUSION_FADE_OUT :
+/*		case CD_ILLUSION_FADE_OUT : -- already adjusted in the pre-render notification
 			cd_illusion_draw_fade_out_icon (pIcon, pDock, pData);
-		break ;
+		break ; */
 		case CD_ILLUSION_EXPLODE :
 			cd_illusion_draw_explode_icon (pIcon, pDock, pData);
 			*bHasBeenRendered = TRUE;
@@ -140,7 +154,7 @@ gboolean cd_illusion_render_icon (gpointer pUserData, Icon *pIcon, CairoDock *pD
 			*bHasBeenRendered = TRUE;
 		break ;
 		case CD_ILLUSION_BLACK_HOLE :
-			cd_illusion_draw_black_hole_icon (pIcon, pDock, pData);
+			cd_illusion_draw_black_hole_icon (pIcon, pDock, pData, pRenderPars);
 			*bHasBeenRendered = TRUE;
 		break ;
 		case CD_ILLUSION_LIGHTNING :
