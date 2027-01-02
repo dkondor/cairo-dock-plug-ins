@@ -758,29 +758,24 @@ static void cd_rendering_render_parabole_opengl (CairoDock *pDock)
 		if (icon->label.iTexture != 0)  // en opengl on dessine les etiquettes meme pendant le depliage.
 		{
 			double x = (pars.x + 0.5 * pars.w) * pars.scale;
-			double y = (pars.y + 0.5 * pars.h) * pars.scale;
-			
+			double y = pars.vp_h - (pars.y + 0.5 * pars.h) * pars.scale;
 			double delta = (0.5 * pars.w + my_iParaboleTextGap) * pars.scale + 0.5 * icon->label.iTexWidth;
-			double angle = icon->fOrientation;
+			if (pDock->fAlign != 1) delta *= -1.0;
+			double rot_extra = 0.0;
+			if (!bHorizontal) rot_extra = (pDock->fAlign == 1) ? -G_PI_2 : G_PI_2;
 			
-			if (pDock->fAlign == 1)
-			{
-				if (!bHorizontal) angle += G_PI_2;
-			}
-			else
-			{
-				if (bHorizontal) angle += G_PI;
-				else angle -= G_PI_2;
-			}
+			cairo_matrix_t tr;
+			// the following is from cairo-dock-draw-opengl.c with some adjustments
+			cairo_matrix_init_identity (&tr); // note: transformations need to be given in the "inverse" order; logically, they apply from bottom to top
+			cairo_matrix_translate (&tr, -1.0, -1.0); // 5. we subtract 1, so that x and y are in device coordinates (i.e. in the [-1, 1] interval)
+			cairo_matrix_scale (&tr, 2.0 / pars.vp_w, 2.0 / pars.vp_h); // 4. we normalize coordinates by the viewport size (x and y now in the [0, 2] interval)
+			cairo_matrix_translate (&tr, x, y); // 3. we move the rotated rectangle to its final position (coordinates are for the center point of the icon)
+			cairo_matrix_rotate (&tr, - pars.rot_orig - rot_extra); // 2. we rotate our rectangle as needed
+			cairo_matrix_translate (&tr, delta, 0.0); // we shift the label next to its icon
+			cairo_matrix_scale (&tr, 0.5 * icon->label.iTexWidth, 0.5 * icon->label.iTexHeight); // 1. we scale the coordinates to get a rectangle of the correct size centered at the origin
+			// 0. we start from a square with x, y \in {-1, 1}
 			
-			x += cos (angle) * delta;
-			y += sin (angle) * delta;
-			
-			gldi_gl_render_texture (icon->label.iTexture,
-				x - 0.5 * icon->label.iTexWidth,
-				pars.vp_h - y - 0.5 * icon->label.iTexHeight,
-				icon->label.iTexWidth, icon->label.iTexHeight,
-				pars.vp_w, pars.vp_h, fAlpha, angle);
+			gldi_gl_render_texture_with_transform (icon->label.iTexture, &tr, fAlpha);
 		}
 		
 		ic = cairo_dock_get_next_element (ic, pDock->icons);
