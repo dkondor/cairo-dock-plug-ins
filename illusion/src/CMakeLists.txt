@@ -26,6 +26,8 @@ SET(cd-illusion_LIB_SRCS
 
 add_library(${PACKAGE_ILLUSION} SHARED ${cd-illusion_LIB_SRCS})
 
+add_subdirectory(shaders)
+
 ########### compil ###############
 add_definitions (-DMY_APPLET_SHARE_DATA_DIR="${illusiondatadir}")
 add_definitions (-DMY_APPLET_PREVIEW_FILE="preview.jpg")
